@@ -1,0 +1,36 @@
+/* 토론 대법정: 이의 있음! — 디자인 · CHAESSAEM */
+@font-face{font-family:'G11';src:url(fonts/Galmuri11.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'G11B';src:url(fonts/Galmuri11-Bold.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'G14';src:url(fonts/Galmuri14.woff2) format('woff2');font-display:swap}
+html,body{margin:0;height:100%;background:#5A3820;overflow:hidden}
+*{box-sizing:border-box}
+body,button,input,select,textarea{word-break:keep-all;font-family:'G11',monospace;color:#3A2A1E}
+button{cursor:pointer}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(90deg,#7A4E2E 0 160px,#6E4428 160px 162px)}
+#stage{position:relative;overflow:hidden;transform-origin:center center;flex-shrink:0}
+img.px{image-rendering:pixelated;display:block}
+.g11b{font-family:'G11B',monospace}.g14{font-family:'G14',monospace}
+.notch{clip-path:polygon(3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px),0 3px,3px 3px)}
+.pf{background:#F6EEDC;box-shadow:inset 0 0 0 3px #3A2418,inset 0 0 0 6px #C9A24A,inset 0 0 0 9px #F6EEDC}
+.pp{background:#F6EEDC;box-shadow:inset 0 0 0 3px #3A2418,inset 0 0 0 6px #C9A24A,inset 0 0 0 9px #FBF2DE}
+.box{background:#FBF6EA;box-shadow:inset 0 0 0 3px #3A2418}
+.pb{font-family:'G11B',monospace;font-size:22px;line-height:1;height:45px;padding:0 18px 3px;border:3px solid #3A2418;box-shadow:inset -3px -6px 0 rgba(58,36,24,.25),inset 3px 3px 0 rgba(255,255,255,.35);white-space:nowrap}
+.pb:active{transform:translateY(3px);box-shadow:inset 3px 3px 0 rgba(58,36,24,.25)}
+.b-wine{background:#8A4B4B;color:#FFF4EA}.b-brass{background:#D9B45A;color:#3A2A0E}.b-wood{background:#7A4E2E;color:#FFF4EA}.b-paper{background:#FBF6EA;color:#3A2A1E}.b-slate{background:#5F7488;color:#FFF4EA}
+.tog{border:0;font-family:'G11',monospace;background:#FBF6EA;color:#6A5646;box-shadow:inset 0 0 0 3px #3A2418,inset -3px -6px 0 3px #E6D9C0}
+.tog.on{background:#D9B45A;color:#3A2A0E;box-shadow:inset 0 0 0 3px #3A2418,inset -3px -6px 0 3px #B08E3A}
+.out{text-shadow:3px 0 #3A2418,-3px 0 #3A2418,0 3px #3A2418,0 -3px #3A2418,3px 3px #3A2418,-3px 3px #3A2418,3px -3px #3A2418,-3px -3px #3A2418,0 6px #3A2418}
+.field{border:0;background:#FFFFFF;box-shadow:inset 0 0 0 3px #3A2418,inset 3px 3px 0 3px #E6D9C0;padding:0 15px;font-size:22px;outline:none}
+.field:focus{box-shadow:inset 0 0 0 3px #3A2418,inset 0 0 0 6px #D9B45A}
+textarea.field{padding:12px 15px;resize:none;line-height:33px}
+.muted{color:#7A6656}.small{font-size:11px}.t22{font-size:22px}
+.abs{position:absolute}
+@keyframes pop{0%{transform:scale(.2)}50%{transform:scale(1.2)}100%{transform:scale(1)}}
+@keyframes slam{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.9);opacity:1}100%{transform:scale(1)}}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(0)}}
+@keyframes drop{0%{transform:translateY(-60px)}100%{transform:none}}
+@keyframes blink{50%{opacity:0}}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.fx-pop{animation:pop .36s steps(4) both}.fx-slam{animation:slam .32s steps(4) both}.fx-slide{animation:slide .3s steps(5) both}.fx-drop{animation:drop .3s steps(4) both}
+.caret{animation:blink .7s steps(1) infinite}.bob{animation:bob 1s steps(2) infinite}.blink{animation:blink .8s steps(1) infinite}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:none;padding:12px 18px;font-size:16px}
