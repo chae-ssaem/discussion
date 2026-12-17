@@ -60,7 +60,12 @@ function slotInfo(side, slot) {
   var t = slotSteps(side, slot);
   return NUMS[t.speak] + ' ' + (slot.charAt(0) === 'q' ? '질문' : STEPS[t.speak].kind) + (t.answer >= 0 ? ' · ' + NUMS[t.answer] + ' 답변' : '');
 }
-var DUR = { '15분': { '입론': 90, '반대 신문': 60, '반박': 60 }, '1차시': { '입론': 180, '반대 신문': 120, '반박': 120 }, '2차시': { '입론': 300, '반대 신문': 180, '반박': 180 } };
+var DUR = { '15분': { '입론': 75, '반대 신문': 90, '반박': 60 }, '1차시': { '입론': 180, '반대 신문': 120, '반박': 120 }, '2차시': { '입론': 300, '반대 신문': 180, '반박': 180 } };
+var ISSUE_Q = {
+  '문제': "찬성 측이 '지금 해결해야 할 문제가 있다'를 증명했나요?", '해결 방안': '찬성 측 방안으로 문제가 해결되고 실행할 수 있나요?', '이익/비용': '얻는 이익이 드는 비용보다 크다는 것이 증명되었나요?',
+  '용어 정의': '찬성 측의 용어 정의가 받아들여졌나요?', '판단 기준': '찬성 측이 내세운 판단 기준이 더 알맞았나요?', '사례 적용': '그 기준에 비추어 논제가 옳다는 것이 증명되었나요?',
+  '개념 정의': '찬성 측의 개념 정의가 받아들여졌나요?', '근거의 신뢰성': '찬성 측 근거가 믿을 만하다는 것이 증명되었나요?', '반례 검토': '반대 측 반례를 찬성 측이 이겨냈나요?'
+};
 var BOARDS = { '정책': ['문제', '해결 방안', '이익/비용'], '가치': ['용어 정의', '판단 기준', '사례 적용'], '사실': ['개념 정의', '근거의 신뢰성', '반례 검토'] };
 function modelOf(type, sub) {
   if (type === '가치') return '가치 기준 모형(제안)';
@@ -486,7 +491,7 @@ function viewMain() {
       '<div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;padding-top:3px">' +
         '<p id="dText" style="margin:0;font-size:22px;line-height:33px;min-height:99px"></p>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:9px"><div id="dRow" style="display:flex;align-items:center;gap:6px;min-width:0"></div>' +
-        '<div style="display:flex;gap:9px;flex-shrink:0"><button class="pb notch b-brass" data-act="judge">오류 인정</button><button class="pb notch b-wood" data-act="next" id="nextBtn">다음 ▶</button></div></div>' +
+        '<div style="display:flex;gap:9px;flex-shrink:0"><button class="pb notch b-brass" data-act="judge" id="judgeBtn" title="반대 신문에서 답변자가 오류를 인정했을 때 눌러요.">오류 인정</button><button class="pb notch b-wood" data-act="next" id="nextBtn">다음 ▶</button></div></div>' +
       '</div>' +
     '</section>' +
     '<section aria-label="심리 기록" class="abs notch pp" style="left:1011px;top:9px;width:420px;height:792px;padding:21px 21px 18px;display:flex;flex-direction:column;gap:12px">' +
@@ -514,6 +519,21 @@ function viewMain() {
 
 function patch(p) { return store.patch(S.code, p).catch(function () { toast('저장하지 못했어요. 연결을 확인해 주세요.'); }); }
 /* 재판 기록: 판결문에 들어갈 사건들을 하나씩 남겨요 (덮어쓰지 않게 칸마다 따로) */
+/* 선생님이 취소한 이의는 빼고 세요. */
+function objList() { var off = (room() && room().objOff) || {}; return (S.data.objections || []).filter(function (o) { return !(o.id && off[o.id]); }); }
+function objPanelHtml() {
+  var off = (room() && room().objOff) || {}, all = (S.data.objections || []).slice(0, 12);
+  var hm = function (t) { var d = new Date(t); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (x) { return String(x).padStart(2, '0'); }).join(':'); };
+  return '<div class="abs notch pf" role="dialog" aria-label="이의 기록" style="left:250px;top:110px;width:700px;max-height:520px;padding:18px 21px;display:flex;flex-direction:column;gap:10px;z-index:30">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center"><span class="g11b t22">이의 기록</span><button class="pb notch b-paper" data-act="objList" style="height:38px;padding:0 14px;font-size:16px">닫기</button></div>' +
+    '<div class="small muted">잘못 누른 이의는 [취소]를 눌러요. 취소하면 점수판과 판결문에서 빠져요.</div>' +
+    '<div style="overflow:auto;display:flex;flex-direction:column;gap:6px">' + (all.length ? all.map(function (o) {
+      var gone = o.id && off[o.id], st = STEPS[(o.step || 1) - 1] || STEPS[0];
+      return '<div class="notch box" style="padding:8px 12px;display:flex;align-items:center;gap:10px;' + (gone ? 'opacity:.5' : '') + '"><span class="small muted" style="width:70px">' + hm(o.at) + '</span>' +
+        '<span style="flex:1;font-size:16px">' + NUMS[(o.step || 1) - 1] + ' ' + st.kind + ' · <b>배심원 ' + esc(o.name || '') + '</b> · ' + esc(o.reason || '') + ' → ' + (o.target === 'pro' ? '찬성 측' : '반대 측') + '</span>' +
+        (gone ? '<span class="small muted">취소됨</span>' : o.id ? '<button class="pb notch b-paper" data-act="objOff" data-id="' + o.id + '" style="height:36px;padding:0 12px;font-size:15px">취소</button>' : '') + '</div>';
+    }).join('') : '<div class="muted">아직 이의가 없어요.</div>') + '</div></div>';
+}
 function logPatch(ev, p) { p = p || {}; p['log.' + now().toString(36) + rid(4)] = Object.assign({ t: now() }, ev); return p; }
 function startTimerFor(stepNo) { var d = cfg().dur || DUR['1차시']; var sec = d[STEPS[stepNo - 1].kind]; return { dur: sec * 1000, endAt: now() + sec * 1000, remain: sec * 1000 }; }
 
@@ -549,6 +569,8 @@ function mainAction(a, ds) {
     goStep((L.step || 1) + 1);
     return;
   }
+  if (a === 'objList') { S.main.objOpen = !S.main.objOpen; mainUpdate(); return; }
+  if (a === 'objOff') { var op = {}; op['objOff.' + ds.id] = true; op['log.o' + ds.id] = null; store.patch(S.code, op); toast('이의를 취소했어요.'); return; }
   if (a === 'judge') {
     var s = STEPS[curStepIdx()];
     if (L.phase !== 'debate' || s.kind !== '반대 신문') { toast('오류 인정은 반대 신문 단계에서 써요.'); return; }
@@ -637,7 +659,7 @@ function mainUpdate() {
   $('#plCon').style.outline = activeSide === 'con' ? '3px solid #E8C877' : 'none';
   // HUD
   var sc = Object.assign({ pro: 0, con: 0 }, L.scores), ad = Object.assign({ pro: 0, con: 0 }, L.admits), tk = Object.assign({ pro: 2, con: 2 }, L.tokens);
-  var objs = (S.data.objections || []);
+  var objs = objList();
   var objCount = { pro: objs.filter(function (o) { return o.target === 'pro'; }).length, con: objs.filter(function (o) { return o.target === 'con'; }).length };
   var op = opinionPct();
   function team(side) {
@@ -646,7 +668,7 @@ function mainUpdate() {
     var img = '<img class="px" src="' + por + '" alt="" style="width:60px;height:60px;border:3px solid #3A2418;flex-shrink:0">';
     var body = '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;' + (pro ? '' : 'flex-direction:row-reverse') + '"><span class="g11b t22" style="color:' + col + '">' + (pro ? '찬성 측' : '반대 측') + ' <span class="small muted">' + cnt + '명</span></span><span class="small" style="color:' + chipC + ';background:' + chipBg + ';padding:3px 5px">' + rankOf(sc[side]) + '</span></div>' +
-      '<div style="display:flex;justify-content:space-between;align-items:baseline;line-height:1;' + (pro ? '' : 'flex-direction:row-reverse') + '"><span class="g14" style="font-size:28px">' + String(sc[side]).padStart(5, '0') + '</span><span class="small muted">인정 ' + ad[side] + ' · 이의 ' + objCount[side] + '</span></div></div>';
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;line-height:1;' + (pro ? '' : 'flex-direction:row-reverse') + '"><span class="g14" style="font-size:28px">' + String(sc[side]).padStart(5, '0') + '</span><span class="small muted">인정 ' + ad[side] + ' · <button data-act="objList" title="이의 기록 보기 · 취소" style="border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">이의 ' + objCount[side] + '</button></span></div></div>';
     return '<div class="abs notch pf" style="left:' + (pro ? 9 : 669) + 'px;top:9px;width:324px;height:90px;padding:12px 15px;display:flex;gap:12px;align-items:center">' + (pro ? img + body : body + img) + '</div>';
   }
   var stepLbl = phase === 'lobby' ? '입장 대기' : phase === 'verdict' ? '판결 선고' : NUMS[idx] + ' ' + s.kind;
@@ -701,6 +723,8 @@ function mainUpdate() {
   }
   $('#nextBtn').textContent = phase === 'lobby' ? '개정 ▶' : (phase === 'debate' && L.step >= 12 ? '판결 ▶' : '다음 ▶');
   $('#nextBtn').style.visibility = phase === 'verdict' ? 'hidden' : 'visible';
+  var cxNow = phase === 'debate' && s && s.kind === '반대 신문', jb = $('#judgeBtn');
+  if (jb) { jb.disabled = !cxNow; jb.style.opacity = cxNow ? '1' : '.4'; jb.style.cursor = cxNow ? 'pointer' : 'not-allowed'; jb.style.visibility = phase === 'verdict' ? 'hidden' : 'visible'; }
   $('[data-act=judge]').style.visibility = phase === 'debate' ? 'visible' : 'hidden';
   // 오버레이: 입장 대기 · 판결 · 숙의 시간
   var ov = '';
@@ -708,13 +732,14 @@ function mainUpdate() {
   if (phase === 'verdict') ov = verdictHtml();
   if (L.timeout) ov += '<div class="abs notch pf" style="left:300px;top:250px;width:400px;padding:21px;text-align:center"><div class="g11b t22">숙의 시간 · ' + (L.timeout.side === 'pro' ? '찬성 측' : '반대 측') + '</div><div id="toClock" class="g14" style="font-size:56px;line-height:1.3">01:00</div><button class="pb notch b-paper" data-act="endTimeout">숙의 끝내기</button></div>';
   if (L.timeoutReq && !L.timeout) ov += '<div class="abs notch pf fx-drop" style="left:1023px;top:21px;width:396px;padding:15px 18px;display:flex;flex-direction:column;gap:9px"><div class="g11b t22">' + (L.timeoutReq.side === 'pro' ? '찬성 측' : '반대 측') + ' 숙의 시간 요청</div><div class="small muted">1분 동안 같은 편끼리 작전을 짜요. 남은 토큰 ' + (tk[L.timeoutReq.side]) + '개</div><div style="display:flex;gap:9px"><button class="pb notch b-brass" data-act="grant">허락</button><button class="pb notch b-paper" data-act="deny">거절</button></div></div>';
+  if (M.objOpen) ov += objPanelHtml();
   $('#ovl').innerHTML = ov;
   // 새 이벤트 감지 → 연출
   var P = M.prev;
   if (P.init) {
     if (objs[0] && objs[0].at > (P.objAt || 0)) {
       var same = objs.filter(function (o) { return o.reason === objs[0].reason && now() - o.at < 20000; }).length;
-      fxObj(objs[0].reason, same);
+      fxObj(objs[0].reason, same, objs[0].name);
     }
     if (L.badges && P.badges) {
       if (L.badges.defense && !P.badges.defense) {} // goStep 에서 처리
@@ -915,8 +940,8 @@ function fxJudge(side, gain, combo, badge) {
     '<div class="fx-pop" style="position:absolute;left:0;top:270px;width:360px;display:flex;justify-content:center;gap:9px;align-items:center"><span class="notch g11b" style="background:#D9B45A;color:#3A2A0E;font-size:28px;line-height:1;padding:6px 12px 8px;box-shadow:inset 0 0 0 3px #3A2418">+' + gain + '</span>' + (combo > 1 ? '<span class="notch g11b" style="background:#F1E2DF;color:#6A3434;font-size:22px;line-height:1;padding:9px 9px 10px;box-shadow:inset 0 0 0 3px #3A2418">연쇄 질문 ×' + combo + '</span>' : '') + '</div></div>', 1600);
   if (badge) setTimeout(function () { fxAchieve(badge, side); }, 1650);
 }
-function fxObj(reason, count) {
-  fxShow('<div class="abs fx-pop" style="left:270px;top:132px;width:450px;height:210px;pointer-events:none"><img class="px" src="' + A.bubble + '" alt="" style="position:absolute;inset:0;width:450px;height:210px"><div style="position:absolute;left:0;top:36px;width:450px;display:flex;flex-direction:column;align-items:center;gap:9px"><span class="g11b" style="font-size:56px;line-height:1;color:#B8382E;text-shadow:3px 3px 0 #F1D7D2">이의 있음!</span><span class="g11b t22">배심원 ' + count + '명 · ' + esc(reason) + '</span></div></div>', 2000);
+function fxObj(reason, count, name) {
+  fxShow('<div class="abs fx-pop" style="left:270px;top:132px;width:450px;height:210px;pointer-events:none"><img class="px" src="' + A.bubble + '" alt="" style="position:absolute;inset:0;width:450px;height:210px"><div style="position:absolute;left:0;top:36px;width:450px;display:flex;flex-direction:column;align-items:center;gap:9px"><span class="g11b" style="font-size:56px;line-height:1;color:#B8382E;text-shadow:3px 3px 0 #F1D7D2">이의 있음!</span><span class="g11b t22">배심원 ' + esc(name || '') + (count > 1 ? ' 외 ' + (count - 1) + '명' : '') + ' · ' + esc(reason) + '</span></div></div>', 2600);
 }
 function fxAchieve(name, side) {
   fxShow('<div role="status" class="abs notch pf fx-drop" style="left:1023px;top:21px;width:396px;padding:15px 18px;display:flex;align-items:center;gap:15px"><img class="px" src="' + A.medal + '" alt="" style="width:48px;height:48px"><div style="flex:1"><div class="small" style="color:#8A6418">업적 달성! · ' + (side === 'pro' ? '찬성 측' : '반대 측') + '</div><div class="g11b t22" style="line-height:1.4">' + name + '</div></div><span class="g11b out" style="font-size:28px;color:#FFFFFF">+' + (name.indexOf(' · ') > 0 ? 100 : 50) + '</span></div>', 2400);
@@ -961,7 +986,16 @@ function viewStudent(info) {
   var U = S.stu = { name: info.name, mode: null, key: null, ask: { stage: null, crit: '신뢰성', text: null }, cool: 0, notes: lsGet('court_notes_' + info.code + '_' + S.pid, {}), plan: lsGet('court_plan_' + info.code + '_' + S.pid, {}) };
   $('#stage').innerHTML = '<img class="px abs" src="' + A.scene + '" alt="" style="left:0;top:-40px;width:1280px;height:1035px;object-fit:cover;opacity:.22"><div id="sv"></div>';
   $('#stage').onclick = function (e) { var b = e.target.closest('[data-act]'); if (b) stuAction(b.dataset.act, b.dataset, b); };
+  $('#stage').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+    var map = { stText: 'stPost', memoText: 'memoAdd', evS: 'evPost', qText: 'ask' }, act = map[e.target.id];
+    if (!act || !document.querySelector('[data-act="' + act + '"]')) return;
+    e.preventDefault(); stuAction(act, {}, e.target);
+  });
+  $('#stage').addEventListener('compositionstart', function () { U.composing = true; });
+  $('#stage').addEventListener('compositionend', function () { U.composing = false; U.typedAt = now(); });
   $('#stage').oninput = function (e) {
+    U.typedAt = now();
     if (e.target.id === 'qText') U.ask.text = e.target.value;
     if (e.target.id === 'memoText') U.mt = e.target.value;
     if (e.target.id === 'evT') U.et = e.target.value;
@@ -1015,7 +1049,7 @@ function stuAction(a, ds, el) {
     if (!sl) { toast('근거 자료는 입론을 맡은 학생이 넣어요.'); return; }
     var et = ($('#evT') && $('#evT').value.trim()) || ''; if (!et) { toast('자료 이름을 적어 주세요.'); return; }
     var ep = {}; ep['evid.' + now().toString(36) + rid(4)] = { side: me().team, slot: sl, by: S.pid, name: me().name, type: U.ety || '통계', title: et.slice(0, 120), src: (($('#evS') && $('#evS').value.trim()) || '').slice(0, 80), at: now() };
-    store.patch(S.code, ep); U.et = ''; U.es = ''; toast('근거 자료를 등록했어요. ' + SLOT_NAME[sl] + '이 시작되면 상대에게도 공개돼요.'); return;
+    store.patch(S.code, ep); U.et = ''; U.es = ''; U.typedAt = 0; U.refocus = 'evT'; toast('근거 자료를 등록했어요. ' + SLOT_NAME[sl] + '이 시작되면 상대에게도 공개돼요.'); return;
   }
   if (a === 'evRm') { var er = {}; er['evid.' + ds.id] = null; store.patch(S.code, er); return; }
   if (a === 'mf') { U.mf = ds.v; U.key = null; stuUpdate(); return; }
@@ -1024,7 +1058,7 @@ function stuAction(a, ds, el) {
   if (a === 'memoAdd') {
     var mt = ($('#memoText') && $('#memoText').value.trim()) || ''; if (!mt) { toast('쪽지 내용을 적어 주세요.'); return; }
     var mp = {}; mp['memo.' + now().toString(36) + rid(4)] = { t: now(), side: m.team, by: S.pid, name: U.name, kind: U.mk || '허점', issue: U.mi == null ? -1 : U.mi, text: mt.slice(0, 300) };
-    store.patch(S.code, mp); U.mt = ''; $('#memoText').value = ''; toast('팀 작전판에 올렸어요.'); return;
+    store.patch(S.code, mp); U.mt = ''; U.typedAt = 0; $('#memoText').value = ''; U.refocus = 'memoText'; toast('팀 작전판에 올렸어요.'); return;
   }
   if (a === 'memoDel') { var dp = {}; dp['memo.' + ds.id] = null; store.patch(S.code, dp); return; }
   if (a === 'sk') { U.sk = ds.v; U.key = null; stuUpdate(); return; }
@@ -1048,7 +1082,7 @@ function stuAction(a, ds, el) {
       var so = stepOwner(cs) || { name: '' };
       pp = logPatch({ type: 'say', step: L.step, side: cs.side, name: so.name, text: tx, rec: U.name }, { 'live.line': { step: L.step, kind: 'say', side: cs.side, name: so.name, text: tx, at: now() } });
     }
-    store.patch(S.code, pp); U.st = ''; U.ss = null; U.sc = null; U.key = null; toast('법정 화면에 올렸어요.'); stuUpdate(); return;
+    store.patch(S.code, pp); U.st = ''; U.ss = null; U.sc = null; U.key = null; U.typedAt = 0; U.refocus = 'stText'; if ($('#stText')) $('#stText').value = ''; toast('법정 화면에 올렸어요.'); stuUpdate(); return;
   }
   if (a === 'planChk') {
     var pp = U.plan[ds.s] = U.plan[ds.s] || {}, it = pp[ds.i] = Object.assign({}, pp[ds.i]); it.c = !it.c; pp[ds.i] = it; savePlan();
@@ -1068,8 +1102,10 @@ function stuAction(a, ds, el) {
     if (!U.reason) { toast('이의 사유를 먼저 골라 주세요.'); return; }
     U.cool = now() + 10000;
     var cs = STEPS[curStepIdx()], tgt = cs.kind === '반대 신문' && U.reason === '답변 회피' ? cs.aSide : cs.side;
-    store.addObjection(S.code, { by: S.pid, name: U.name, reason: U.reason, target: tgt, step: L.step, at: now() });
-    store.patch(S.code, logPatch({ type: 'obj', step: L.step, reason: U.reason, target: tgt }));
+    var oid = now().toString(36) + rid(4), lp = {};
+    store.addObjection(S.code, { id: oid, by: S.pid, name: U.name, reason: U.reason, target: tgt, step: L.step, at: now() });
+    lp['log.o' + oid] = { t: now(), type: 'obj', step: L.step, reason: U.reason, target: tgt, name: U.name };
+    store.patch(S.code, lp);
     U.fired = now(); U.key = null; stuUpdate(); setTimeout(function () { U.key = null; stuUpdate(); }, 1900); return;
   }
   if (a === 'kind') {
@@ -1109,13 +1145,19 @@ function stuUpdate() {
   var extra = JSON.stringify([L.qstage, L.line, team === 'pro' || team === 'con' ? [memoList(team), evidSeen(team), evidCanAdd(team), U.lt, U.ety, U.evs] : evidSeen(null), team === 'steno' ? stepRecords(L.step) : 0, U.sk, U.ss, U.sc, U.mf, U.mk, U.mi]);
   var key = [extra, mode, team, L.step, L.phase, q ? q.qid : '', ladderItems().length, U.ask.stage, U.ask.crit, JSON.stringify(votes), U.reason, U.fired, JSON.stringify(pl), mode === 'verdict' ? JSON.stringify(L.verdict) : ''].join('|');
   if (key === U.key) { stuTick(); return; }
-  U.key = key;
+  /* 글자를 치는 중(한글 조합 중이거나 방금 친 경우)에는 단계가 바뀐 게 아니면 잠깐 기다렸다가 그려요. */
+  var major = [mode, team, L.step, L.phase].join('|'), ae0 = document.activeElement;
+  var typing = ae0 && /^(TEXTAREA|INPUT)$/.test(ae0.tagName) && $('#sv') && $('#sv').contains(ae0) && (U.composing || now() - (U.typedAt || 0) < 1500);
+  if (typing && major === U.major && U.key !== null) { clearTimeout(U.waitT); U.waitT = setTimeout(stuUpdate, 700); stuTick(); return; }
+  U.key = key; U.major = major;
   var html = mode === 'seat' ? seatHtml() : team === 'jury' ? juryHtml(mode) : team === 'steno' ? stenoHtml(mode) : debaterHtml(mode);
   // 다시 그려도 입력 중이던 칸의 커서를 그대로 둡니다.
   var ae = document.activeElement, keep = null;
-  if (ae && (ae.id === 'qText' || (ae.dataset && (ae.dataset.note != null || ae.dataset.plan)))) keep = { id: ae.id, note: ae.dataset.note, plan: ae.dataset.plan, a: ae.selectionStart, b: ae.selectionEnd };
+  if (ae && /^(TEXTAREA|INPUT)$/.test(ae.tagName) && (ae.id || (ae.dataset && (ae.dataset.note != null || ae.dataset.plan)))) keep = { id: ae.id, note: ae.dataset.note, plan: ae.dataset.plan, a: ae.selectionStart, b: ae.selectionEnd, top: ae.scrollTop };
+  if (!keep && U.refocus) keep = { id: U.refocus, a: 0, b: 0, top: 0 };
+  U.refocus = null;
   $('#sv').innerHTML = html;
-  if (keep) { var el = keep.id ? $('#' + keep.id) : keep.plan ? $('[data-plan="' + keep.plan + '"]') : $('[data-note="' + keep.note + '"]'); if (el) { el.focus(); try { el.setSelectionRange(keep.a, keep.b); } catch (e) {} } }
+  if (keep) { var el = keep.id ? $('#' + keep.id) : keep.plan ? $('[data-plan="' + keep.plan + '"]') : $('[data-note="' + keep.note + '"]'); if (el) { el.focus({ preventScroll: true }); try { var ln = el.value.length; el.setSelectionRange(Math.min(keep.a, ln), Math.min(keep.b, ln)); el.scrollTop = keep.top; } catch (e) {} } }
   stuTick();
 }
 function seatHtml() {
@@ -1337,7 +1379,7 @@ function stenoHtml(mode) {
         (st.stage === '검증 질문' ? '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">' + CRIT.map(function (c) { return '<button class="tog notch' + (st.crit === c[0] ? ' on' : '') + '" data-act="sc" data-v="' + c[0] + '" style="height:42px;font-size:17px">' + c[0] + '</button>'; }).join('') + '</div>' : '') + '</div>' : '') +
       '<div class="g11b" style="font-size:18px;color:' + (whoSide === 'pro' ? '#4A6078' : '#8A4B4B') + '">' + SIDE_NAME[whoSide] + ' 측 ' + esc(nmOf(who)) + ' · ' + (st.kind === 'q' ? '질문' : st.kind === 'a' ? '답변' : '발언 요지') + '</div>' +
       '<textarea id="stText" class="field notch" style="flex:1;min-height:120px" placeholder="' + ph + '">' + esc(U.st || '') + '</textarea>' +
-      '<button class="pb notch b-brass" data-act="stPost" style="height:60px;font-size:22px">법정 화면에 올리기 ▶</button>' +
+      '<div style="display:flex;align-items:center;gap:12px"><button class="pb notch b-brass" data-act="stPost" style="height:60px;font-size:22px;flex:1">법정 화면에 올리기 ▶</button><span class="small muted" style="width:150px;line-height:1.5">Enter로 바로 올려요. 줄을 바꾸려면 Shift + Enter.</span></div>' +
     '</div>' +
     '<div style="width:460px;flex-shrink:0;display:flex;flex-direction:column;gap:10px">' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="g11b" style="font-size:22px">이 단계 기록</span><span class="muted" style="font-size:13px">판결문에 남아요.</span></div>' +
@@ -1371,8 +1413,11 @@ function juryHtml(mode) {
         : '<div class="t22 muted" style="line-height:1.6">반대 신문 단계에서 질문이 올라오면<br>여기에서 질문의 종류를 판정해요.</div>') +
     '</section>' +
     '<section class="abs notch pp" style="left:527px;top:408px;width:741px;height:380px;padding:21px 24px;display:flex;flex-direction:column;gap:12px">' +
-      '<span class="g11b" style="font-size:28px">필수 쟁점 판정</span><span class="small muted">' + '찬성 측이 각 쟁점을 입증했나요? 토론이 진행되는 동안 언제든 바꿀 수 있어요.' + '</span>' +
-      (C.board || BOARDS['정책']).map(function (b, i) { var sv = (v.shields || {})[i]; return '<div style="display:flex;align-items:center;gap:12px"><span class="g11b t22" style="width:150px;flex-shrink:0">' + esc(b) + '</span><button class="pb notch" data-act="shield" data-i="' + i + '" data-v="up" style="flex:1;height:60px;' + (sv === 'up' ? 'background:#9DBE95;color:#2E4A2A' : 'background:#FBF6EA;color:#8A6A48') + '">입증됨</button><button class="pb notch" data-act="shield" data-i="' + i + '" data-v="down" style="flex:1;height:60px;' + (sv === 'down' ? 'background:#B07070;color:#FFF4EA' : 'background:#FBF6EA;color:#8A6A48') + '">반박됨</button></div>'; }).join('') +
+      '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="g11b" style="font-size:28px">필수 쟁점 판정</span><span class="small muted">언제든 바꿀 수 있어요.</span></div><span class="small muted" style="margin-top:-6px">쟁점마다 찬성 팀 전체를 봐요. 누가 입론했든 팀 전체로 판단해요.</span>' +
+      (C.board || BOARDS['정책']).map(function (b, i) { var sv = (v.shields || {})[i];
+        var btn = function (val, main, sub, onBg, onC) { return '<button class="pb notch" data-act="shield" data-i="' + i + '" data-v="' + val + '" aria-pressed="' + (sv === val) + '" style="width:150px;height:56px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1;' + (sv === val ? 'background:' + onBg + ';color:' + onC : 'background:#FBF6EA;color:#8A6A48') + '"><span style="font-size:19px">' + main + '</span><span style="font-size:12px;font-family:inherit">' + sub + '</span></button>'; };
+        return '<div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="g11b" style="font-size:20px">' + esc(b) + '</span><span class="small muted" style="font-size:13px;line-height:1.4">' + esc(ISSUE_Q[b] || '찬성 측이 이 쟁점을 증명했나요?') + '</span></div>' +
+          btn('up', '입증됨', '찬성 우세', '#9DBE95', '#2E4A2A') + btn('down', '반박됨', '반대 우세', '#B07070', '#FFF4EA') + '</div>'; }).join('') +
     '</section>' +
     (fired ? '<div role="status" class="abs fx-pop" style="left:415px;top:280px;width:450px;height:210px;pointer-events:none"><img class="px" src="' + A.bubble + '" alt="" style="position:absolute;inset:0;width:450px;height:210px"><div style="position:absolute;left:0;top:40px;width:450px;display:flex;flex-direction:column;align-items:center;gap:9px"><span class="g11b" style="font-size:56px;line-height:1;color:#B8382E;text-shadow:3px 3px 0 #F1D7D2">접수 완료!</span><span class="g11b t22">법정 화면에 떴어요.</span></div></div>' : '');
 }
