@@ -34,3 +34,4 @@ textarea.field{padding:12px 15px;resize:none;line-height:33px}
 .fx-pop{animation:pop .36s steps(4) both}.fx-slam{animation:slam .32s steps(4) both}.fx-slide{animation:slide .3s steps(5) both}.fx-drop{animation:drop .3s steps(4) both}
 .caret{animation:blink .7s steps(1) infinite}.bob{animation:bob 1s steps(2) infinite}.blink{animation:blink .8s steps(1) infinite}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:none;padding:12px 18px;font-size:16px}
+#toast{z-index:100}
