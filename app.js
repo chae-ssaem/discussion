@@ -504,7 +504,7 @@ function viewMain() {
       '<div style="min-height:0;flex:1;display:flex;flex-direction:column;gap:6px"><div class="g11b t22">제출된 근거 자료</div><div id="rEvid" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:4px"></div></div>' +
       '<div class="small muted" style="margin-top:auto;display:flex;justify-content:space-between"><span>CHAESSAEM</span><button class="tog notch" data-act="exit" style="height:30px;padding:0 9px;font-size:11px">처음으로</button></div>' +
     '</section>' +
-    '<div id="fx"></div><div id="ovl"></div>';
+    '<div id="fx"></div><div id="fx2"></div><div id="ovl"></div>';
 
   $('#stage').onclick = function (e) {
     var b = e.target.closest('[data-act]'); if (!b) return;
@@ -515,6 +515,7 @@ function viewMain() {
     S.data = d; mainUpdate();
   }, store.poll ? store.poll.teacher : 1000);
   M.tick = setInterval(mainTick, 250);
+  document.addEventListener('pointerdown', sndUnlock, true); document.addEventListener('keydown', sndUnlock, true);
 }
 
 function patch(p) { return store.patch(S.code, p).catch(function () { toast('저장하지 못했어요. 연결을 확인해 주세요.'); }); }
@@ -535,7 +536,7 @@ function objPanelHtml() {
     }).join('') : '<div class="muted">아직 이의가 없어요.</div>') + '</div></div>';
 }
 function logPatch(ev, p) { p = p || {}; p['log.' + now().toString(36) + rid(4)] = Object.assign({ t: now() }, ev); return p; }
-function startTimerFor(stepNo) { var d = cfg().dur || DUR['1차시']; var sec = d[STEPS[stepNo - 1].kind]; return { dur: sec * 1000, endAt: now() + sec * 1000, remain: sec * 1000 }; }
+function startTimerFor(stepNo) { var d = cfg().dur || DUR['1차시']; var sec = d[STEPS[stepNo - 1].kind]; return { id: now().toString(36), dur: sec * 1000, endAt: now() + sec * 1000, remain: sec * 1000 }; }
 
 function mainAction(a, ds) {
   var L = live();
@@ -557,8 +558,8 @@ function mainAction(a, ds) {
   }
   if (a === 'pause') {
     var t = L.timer; if (!t) return;
-    if (t.endAt) patch({ 'live.timer': { dur: t.dur, endAt: null, remain: Math.max(0, t.endAt - now()) } });
-    else patch({ 'live.timer': { dur: t.dur, endAt: now() + (t.remain || 0), remain: t.remain } });
+    if (t.endAt) patch({ 'live.timer': { id: t.id || null, dur: t.dur, endAt: null, remain: Math.max(0, t.endAt - now()) } });
+    else patch({ 'live.timer': { id: t.id || null, dur: t.dur, endAt: now() + (t.remain || 0), remain: t.remain } });
     return;
   }
   if (a === 'jump') { if (L.phase !== 'debate') { toast('개정한 뒤에 절차를 옮길 수 있어요.'); return; } goStep(Number(ds.n)); return; }
@@ -592,7 +593,7 @@ function mainAction(a, ds) {
     var tk = Object.assign({ pro: 2, con: 2 }, L.tokens);
     if (tk[rq.side] <= 0) { patch({ 'live.timeoutReq': null }); toast('숙의 시간 토큰이 없어요.'); return; }
     tk[rq.side]--;
-    var t2 = L.timer, paused = t2 ? { dur: t2.dur, endAt: null, remain: t2.endAt ? Math.max(0, t2.endAt - now()) : t2.remain } : null;
+    var t2 = L.timer, paused = t2 ? { id: t2.id || null, dur: t2.dur, endAt: null, remain: t2.endAt ? Math.max(0, t2.endAt - now()) : t2.remain } : null;
     patch(logPatch({ type: 'timeout', step: L.step, side: rq.side }, { 'live.tokens': tk, 'live.timeoutReq': null, 'live.timeout': { side: rq.side, endAt: now() + 60000 }, 'live.timer': paused }));
     return;
   }
@@ -635,7 +636,7 @@ function goStep(n) {
 }
 function endTimeout() {
   var L = live(), t = L.timer;
-  patch({ 'live.timeout': null, 'live.timer': t ? { dur: t.dur, endAt: now() + (t.remain || 0), remain: t.remain } : null });
+  patch({ 'live.timeout': null, 'live.timer': t ? { id: t.id || null, dur: t.dur, endAt: now() + (t.remain || 0), remain: t.remain } : null });
 }
 function finishTrial() {
   var iss = issueStats(), L = live(), sc = Object.assign({ pro: 0, con: 0 }, L.scores);
@@ -923,6 +924,12 @@ function mainTick() {
     c.style.color = t && left <= 10000 && L.phase === 'debate' ? '#B8382E' : '#3A2A1E';
     if (ic) ic.textContent = t ? (t.endAt ? '❚❚' : '▶') : '';
   }
+  if (t && L.phase === 'debate') {
+    var tkey = L.step + '|' + (t.id || t.dur), cue = S.main.tcue;
+    if (!cue || cue.k !== tkey) cue = S.main.tcue = { k: tkey };
+    if (t.endAt && left > 0 && left <= 30000 && !cue.w) { cue.w = true; if (left > 25000) fxWarn(); }
+    if (t.endAt && left <= 0 && !cue.e) { cue.e = cue.w = true; if (now() - t.endAt < 4000) fxTimeUp(); }
+  }
   if (L.timeout) {
     var tl = L.timeout.endAt - now(), el = $('#toClock'); if (el) el.textContent = mmss(tl);
     if (tl <= 0 && !S.main.endingTimeout) { S.main.endingTimeout = true; endTimeout(); setTimeout(function () { S.main.endingTimeout = false; }, 3000); }
@@ -930,6 +937,41 @@ function mainTick() {
 }
 /* 연출 */
 function fxShow(html, ms) { var M = S.main; clearTimeout(M.fxT); $('#fx').innerHTML = html; M.fxT = setTimeout(function () { $('#fx').innerHTML = ''; }, ms); }
+/* 시간 알림: 30초 전 배지, 시간 종료 띠와 망치 소리 */
+var SND = { ctx: null };
+function sndUnlock() {
+  try { if (!SND.ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; SND.ctx = new AC(); } if (SND.ctx.state === 'suspended') SND.ctx.resume(); } catch (e) {}
+}
+function sndGavel() {
+  var c = SND.ctx; if (!c) return;
+  try {
+    if (c.state === 'suspended') c.resume();
+    [0, 0.36].forEach(function (dt) {
+      var t0 = c.currentTime + 0.03 + dt;
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(200, t0); o.frequency.exponentialRampToValueAtTime(70, t0 + 0.16);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+      o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + 0.26);
+      var len = Math.floor(c.sampleRate * 0.07), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      var n = c.createBufferSource(), f = c.createBiquadFilter(), ng = c.createGain();
+      n.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 1.1; ng.gain.value = 0.9;
+      n.connect(f); f.connect(ng); ng.connect(c.destination); n.start(t0);
+    });
+  } catch (e) {}
+}
+function fxShow2(html, ms) { var M = S.main, el = $('#fx2'); if (!el) return; clearTimeout(M.fx2T); el.innerHTML = html; M.fx2T = setTimeout(function () { if ($('#fx2')) $('#fx2').innerHTML = ''; }, ms); }
+function fxWarn() {
+  fxShow2('<div role="status" class="abs notch fx-drop g11b" style="left:381px;top:104px;width:240px;height:50px;background:#B8382E;color:#FFF4EA;box-shadow:inset 0 0 0 3px #3A2418,inset 0 -6px 0 #8E2A22;display:flex;align-items:center;justify-content:center;font-size:24px;pointer-events:none;z-index:25">30초 남았어요.</div>', 3200);
+}
+function fxTimeUp() {
+  sndGavel();
+  var bang = function (x, rot, delay) { return '<span class="g11b out fx-slam" style="position:absolute;left:' + x + 'px;top:40px;font-size:44px;line-height:1;color:#F0D58A;transform:rotate(' + rot + 'deg);animation-delay:' + delay + 's">땅!</span>'; };
+  fxShow2('<div role="alert" class="abs" style="left:0;top:228px;width:1002px;height:180px;overflow:hidden;pointer-events:none;z-index:26"><div class="fx-slide" style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,#7A2E24 0 24px,#6A261E 24px 48px);border-top:6px solid #3A2418;border-bottom:6px solid #3A2418;box-shadow:inset 0 6px 0 #C9A24A,inset 0 -6px 0 #C9A24A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">' +
+    bang(150, -12, 0) + bang(790, 10, 0.36) +
+    '<span class="g11b out fx-slam" style="font-size:68px;line-height:1;color:#FFFFFF">시간 종료!</span>' +
+    '<span class="g11b" style="font-size:22px;color:#F6EEDC">발언을 마무리해 주세요. 재판장이 [다음 ▶]을 누르면 넘어가요.</span></div></div>', 3400);
+}
 function fxCutin(n) {
   var s = STEPS[n - 1], d = (cfg().dur || DUR['1차시'])[s.kind];
   fxShow('<div class="abs" style="left:0;top:246px;width:1002px;height:144px;overflow:hidden;pointer-events:none"><div class="fx-slide" style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,#F6EEDC 0 24px,#EFE3C8 24px 48px);border-top:6px solid #3A2418;border-bottom:6px solid #3A2418;box-shadow:inset 0 6px 0 #C9A24A,inset 0 -6px 0 #C9A24A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px"><span class="g11b out" style="font-size:56px;line-height:1;color:#FFFFFF">▶▶ ' + (s.kind === '반대 신문' ? '반대 신문' : SIDE_NAME[s.side] + ' 측 ' + s.kind) + ' 개시!</span><span class="g11b t22">' + esc(stepWho(s)) + ' · 제한 시간 ' + mmss(d * 1000) + '</span></div></div>', 1800);
@@ -984,7 +1026,7 @@ function viewStudent(info) {
   stopWatch();
   setStage(1280, 800);
   var U = S.stu = { name: info.name, mode: null, key: null, ask: { stage: null, crit: '신뢰성', text: null }, cool: 0, notes: lsGet('court_notes_' + info.code + '_' + S.pid, {}), plan: lsGet('court_plan_' + info.code + '_' + S.pid, {}) };
-  $('#stage').innerHTML = '<img class="px abs" src="' + A.scene + '" alt="" style="left:0;top:-40px;width:1280px;height:1035px;object-fit:cover;opacity:.22"><div id="sv"></div>';
+  $('#stage').innerHTML = '<img class="px abs" src="' + A.scene + '" alt="" style="left:0;top:-40px;width:1280px;height:1035px;object-fit:cover;opacity:.22"><div id="sv"></div><div id="sfx"></div>';
   $('#stage').onclick = function (e) { var b = e.target.closest('[data-act]'); if (b) stuAction(b.dataset.act, b.dataset, b); };
   $('#stage').addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
@@ -1121,7 +1163,21 @@ function stuAction(a, ds, el) {
     store.setVote(S.code, S.pid, { shields: sh }); U.key = null; return;
   }
 }
+function stuWarn() {
+  var el = $('#sfx'); if (!el) return;
+  el.innerHTML = '<div role="status" class="abs notch fx-drop g11b" style="left:340px;top:16px;width:600px;height:64px;background:#B8382E;color:#FFF4EA;box-shadow:inset 0 0 0 3px #3A2418,inset 0 -6px 0 #8E2A22;display:flex;align-items:center;justify-content:center;font-size:24px;z-index:40;pointer-events:none">30초 남았어요. 말을 마무리할 준비를 해요.</div>';
+  clearTimeout(S.stu.warnT); S.stu.warnT = setTimeout(function () { if ($('#sfx')) $('#sfx').innerHTML = ''; }, 3500);
+}
 function stuTick() {
+  var L0 = live(), t0 = L0.timer, s0 = STEPS[curStepIdx()], U0 = S.stu;
+  if (t0 && t0.endAt && L0.phase === 'debate' && s0) {
+    var lf = timerLeft(t0), wk = L0.step + '|' + (t0.id || t0.dur);
+    if (U0.wk !== wk) { U0.wk = wk; U0.warned = false; }
+    if (!U0.warned && lf > 0 && lf <= 30000) {
+      U0.warned = true; var ow = stepOwner(s0), an = stepAnswerer(s0);
+      if (lf > 25000 && ((ow && ow.id === S.pid) || (an && an.id === S.pid))) stuWarn();
+    }
+  }
   var t = live().timer, el = $('#sClock'); if (el) { el.textContent = t ? mmss(timerLeft(t)) : '--:--'; el.style.color = t && timerLeft(t) <= 10000 ? '#B8382E' : '#3A2A1E'; }
   var to = live().timeout, te = $('#sTimeout'); if (te) te.textContent = to ? '숙의 시간 ' + mmss(to.endAt - now()) : '';
 }
