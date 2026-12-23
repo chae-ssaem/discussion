@@ -4,16 +4,27 @@
  *
  * 이 앱스크립트를 웹 앱으로 배포하면 나오는 주소가 곧 선생님의 '토론 대법정' 사이트예요.
  *   - 화면(디자인·게임 진행)은 채쌤 사이트에서 그때그때 불러와서, 업데이트가 저절로 반영돼요.
- *   - 재판 자료(입장한 학생, 질문, 판정 등)는 이 앱스크립트에만 저장돼요.
+ *   - 재판 자료(입장한 학생, 질문, 판정 등)는 이 앱스크립트에 저장돼요.
+ *     더 빠르게 쓰고 싶으면 아래 FIREBASE_CONFIG에 선생님 파이어베이스 설정을 넣으면 돼요.
  *
  * 배포: [배포 → 새 배포 → 웹 앱]
  *   - 실행 사용자: 나
  *   - 액세스 권한이 있는 사용자: 모든 사용자
- * 선생님이 따로 고칠 곳은 없어요.
+ * 앱스크립트 저장으로 쓰면 선생님이 따로 고칠 곳은 없어요.
  */
 
 /* 화면을 불러올 사이트 주소 (채쌤이 한 번만 적어 두는 곳) */
-const SITE_URL = 'https://여기에-버셀-주소.vercel.app/';
+const SITE_URL = 'https://discussion-peach.vercel.app/';
+
+/* ── 저장 방식 고르기 (선생님이 고르는 곳) ─────────────
+ * ① 앱스크립트 저장: 아래를 null 그대로 두세요. 따로 할 일이 없어요.
+ * ② 파이어베이스 저장(더 빠름): 개정 안내서 '선택 조항: 빠른 저장소 달기'대로 파이어베이스를 만든 뒤,
+ *    설정의 { ... } 부분을 null 자리에 붙여 넣고 저장 → [배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포].
+ *    예) const FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." };
+ *    파이어베이스 화면의 'const firebaseConfig = { ... };' 덩어리를 통째로 이 줄 아래에 붙여 넣어도 돼요.
+ *    (그 위의 import 줄은 붙여 넣지 마세요.)
+ */
+const FIREBASE_CONFIG = null;
 
 /* ── 사이트 열기 ───────────────────────────────── */
 function doGet(e) {
@@ -21,10 +32,15 @@ function doGet(e) {
   if (!/^(https:\/\/[^\/]+\.[^\/]+|http:\/\/localhost(:\d+)?)\//.test(site) || site.indexOf('여기에') >= 0) {
     return page_('SITE_URL이 아직 비어 있어요', 'Code.gs 맨 위 <b>SITE_URL</b>에 토론 대법정 버셀 주소를 넣고 저장한 뒤,<br><b>[배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포]</b>로 다시 배포해 주세요.');
   }
+  const fb = fbConfig_();
+  if (fb === false) {
+    return page_('파이어베이스 설정을 다시 확인해 주세요', 'Code.gs의 <b>FIREBASE_CONFIG</b>에 apiKey와 projectId가 들어 있어야 해요.<br>앱스크립트 저장으로 쓰려면 <b>null</b>로 되돌린 뒤 새 버전으로 배포해 주세요.');
+  }
   const v = Utilities.formatDate(new Date(), 'GMT', 'yyyyMMddHH'); // 한 시간마다 새 화면 파일 확인
   const p = (e && e.parameter) || {};
   const boot = {
-    COURT_STORE: 'gas',
+    COURT_STORE: fb ? 'fb' : 'gas',
+    FIREBASE_CONFIG: fb || null,
     COURT_SITE: site,
     COURT_URL: ScriptApp.getService().getUrl(),
     COURT_PARAMS: { code: String(p.code || '').replace(/\D/g, '').slice(0, 4) }
@@ -47,6 +63,15 @@ function doGet(e) {
     .setTitle('토론 대법정: 이의 있음!')
     .setFaviconUrl(site + 'assets/judge.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/* 파이어베이스 설정: 없으면 null(앱스크립트 저장), 이상하면 false */
+function fbConfig_() {
+  let c = FIREBASE_CONFIG;
+  if (!c && typeof firebaseConfig !== 'undefined') c = firebaseConfig; // eslint-disable-line no-undef
+  if (!c) return null;
+  if (typeof c !== 'object' || !c.apiKey || !c.projectId) return false;
+  return c;
 }
 
 function page_(title, body) {
