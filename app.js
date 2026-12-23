@@ -493,7 +493,7 @@ function viewSetup() {
     '</header>' +
     '<section class="abs notch pp" style="left:12px;top:111px;width:700px;height:456px;padding:21px 24px;display:flex;flex-direction:column;gap:12px">' +
       '<label for="topic" class="g11b" style="font-size:28px">① 논제</label>' +
-      '<input id="topic" class="field notch g11b" style="height:60px" placeholder="학교 매점에서 탄산음료 판매를 금지해야 한다" value="' + esc(st.topic) + '">' +
+      '<input id="topic" class="field notch g11b" style="height:60px" placeholder="반려동물 보유세를 부과해야 한다" value="' + esc(st.topic) + '">' +
       '<div class="g11b t22" style="margin-top:3px">논제 진술 점검</div>' +
       '<div id="checks" style="display:flex;flex-direction:column;gap:9px"></div>' +
     '</section>' +
@@ -501,7 +501,7 @@ function viewSetup() {
       '<span class="g11b" style="font-size:28px">② 근거 자료</span>' +
       '<div style="font-size:20px;line-height:1.5">근거 자료는 <b class="g11b">입론을 맡은 학생</b>이 자기 화면의 [근거 자료] 탭에서 직접 넣어요.</div>' +
       '<div style="display:flex;flex-direction:column;gap:6px;font-size:16px;line-height:1.5">' +
-        '<div class="notch box" style="padding:7px 12px">자료 종류(역사적 사실 · 통계 수치 등 6가지), 자료 이름, 출처를 적어요.</div>' +
+        '<div class="notch box" style="padding:7px 12px">자료 종류(역사적 사실 · 통계 수치 등), 자료 이름, 출처를 적어요.</div>' +
         '<div class="notch box" style="padding:7px 12px">준비하는 동안은 우리 팀만 보고, 그 입론이 시작되면 상대 팀 · 배심원 · 칠판에 공개돼요.</div>' +
         '<div class="notch box" style="padding:7px 12px">공개된 자료는 반대 신문에서 신뢰성을 따질 수 있고, 판결문에도 남아요.</div>' +
       '</div>' +
@@ -654,6 +654,7 @@ function mainAction(a, ds) {
     if (filled) toast('빈 발언 칸 ' + filled + '개를 팀원에게 자동으로 나눴어요.');
     setTimeout(function () { fxCutin(1); }, filled ? 600 : 0); return;
   }
+  if (a === 'prepBlank') { var pc = cfg(); openPrep({ topic: pc.topic, caseNo: pc.caseNo }, prepName(pc)); return; }
   if (a === 'fill') { var n = autoFill(); toast(n ? '빈 발언 칸 ' + n + '개를 채웠어요.' : '빈 칸이 없어요.'); return; }
   if (a === 'clearSlot') { var ow = slotOwner(ds.side, ds.slot); if (ow) { var ch = {}; ch[ds.slot] = null; store.setSlots(S.code, ow.id, ch); } return; }
   if (a === 'issue') {
@@ -890,7 +891,7 @@ function lobbyHtml() {
     '<div style="display:flex;gap:12px;flex:1;min-height:0">' + col('pro') + col('con') + '</div>' +
     '<div style="display:flex;align-items:center;gap:12px"><div class="notch box" style="padding:6px 15px;flex:1;min-width:0;font-size:15px;line-height:1.55">' +
       '<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="g11b">배심원 ' + jr.length + '명</span> <span class="muted">' + (jr.length ? jr.map(function (j) { return esc(j.name); }).join(', ') : '· 배심원이 없으면 재판장이 필수 쟁점을 판정해요.') + '</span></div>' +
-      '<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="g11b">속기사 ' + stenos().length + '명</span> <span class="muted">' + (stenos().length ? stenos().map(function (j) { return esc(j.name); }).join(', ') : '· 속기사가 없으면 질문자가 질문을 직접 입력해요.') + '</span></div></div><button class="pb notch b-paper" data-act="fill" style="font-size:16px">빈칸 자동 채우기</button></div>' +
+      '<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="g11b">속기사 ' + stenos().length + '명</span> <span class="muted">' + (stenos().length ? stenos().map(function (j) { return esc(j.name); }).join(', ') : '· 속기사가 없으면 질문자가 질문을 직접 입력해요.') + '</span></div></div><button class="pb notch b-paper" data-act="prepBlank" style="font-size:16px">입론 준비서 출력</button><button class="pb notch b-paper" data-act="fill" style="font-size:16px">빈칸 자동 채우기</button></div>' +
     '</div>';
 }
 /* 반대 신문 우수 팀: 토론 점수가 더 높은 팀. 승패는 필수 쟁점으로 정하고, 이건 따로 기록해요. */
@@ -999,19 +1000,21 @@ var REPORT_CSS = "@page{size:A4;margin:16mm 15mm}html,body{margin:0;padding:0;ba
 function reportDoc(title) {
   return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><base href="' + esc(location.href) + '"><title>' + esc(title) + '</title><style>' + REPORT_CSS + '</style></head><body>' + reportHtml() + '</body></html>';
 }
-function reportWindow(doc) {
+function reportWindow(doc, what) {
+  what = what || '판결문';
   var w = null;
   try { w = window.open('', '_blank'); } catch (err) { w = null; }
-  if (!w) { toast('판결문을 열지 못했어요. 브라우저의 팝업 차단을 풀어 주세요.'); return; }
+  if (!w) { toast(what + '을 열지 못했어요. 브라우저의 팝업 차단을 풀어 주세요.'); return; }
   w.document.open(); w.document.write(doc); w.document.close();
   toast('새 창에서 Ctrl + P를 눌러 PDF로 저장해 주세요.');
 }
-function demoReport(doc) {
+function demoReport(doc, what) {
+  what = what || '판결문';
   var o = document.getElementById('demoReport'); if (o) o.parentNode.removeChild(o);
   o = document.createElement('div'); o.id = 'demoReport';
   o.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(58,36,24,.7);display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px';
-  o.innerHTML = '<div style="display:flex;gap:10px;align-items:center;background:#F6EEDC;padding:8px 12px;box-shadow:inset 0 0 0 3px #3A2418;font-size:15px"><span>체험실에서는 판결문을 미리 보여 줘요. 실제 법정에서는 이 버튼을 누르면 바로 PDF로 저장돼요.</span><button class="pb notch b-paper" style="height:36px;padding:0 12px;font-size:15px">닫기</button></div>';
-  var f = document.createElement('iframe'); f.title = '판결문 미리보기';
+  o.innerHTML = '<div style="display:flex;gap:10px;align-items:center;background:#F6EEDC;padding:8px 12px;box-shadow:inset 0 0 0 3px #3A2418;font-size:15px"><span>체험실에서는 ' + what + '을 미리 보여 줘요. 실제 법정에서는 이 버튼을 누르면 바로 PDF로 저장돼요.</span><button class="pb notch b-paper" style="height:36px;padding:0 12px;font-size:15px">닫기</button></div>';
+  var f = document.createElement('iframe'); f.title = what + ' 미리보기';
   f.style.cssText = 'flex:1;width:min(860px,100%);border:0;background:#fff;box-shadow:0 0 0 3px #3A2418';
   o.appendChild(f); document.body.appendChild(o);
   o.querySelector('button').onclick = function () { o.parentNode.removeChild(o); };
@@ -1025,19 +1028,23 @@ function reportName(c) {
 function openReport() {
   var c = cfg(), title = reportName(c);
   if (DEMO) { demoReport(reportDoc(title)); return; }
-  var doc = reportDoc(title), old = document.getElementById('printFrame');
+  printDoc(reportDoc(title), title, '판결문');
+}
+/* 숨은 틀에 문서를 넣고 인쇄 창을 열어요. 인쇄 창에서 'PDF로 저장'을 고르면 PDF가 돼요. */
+function printDoc(doc, title, what) {
+  var old = document.getElementById('printFrame');
   if (old) old.parentNode.removeChild(old);
   var f = document.createElement('iframe');
-  f.id = 'printFrame'; f.title = '판결문 인쇄'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
+  f.id = 'printFrame'; f.title = what + ' 인쇄'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
   f.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0';
   document.body.appendChild(f);
   var w = f.contentWindow, d;
-  try { d = w.document; d.open(); d.write(doc); d.close(); } catch (err) { f.parentNode.removeChild(f); reportWindow(doc); return; }
+  try { d = w.document; d.open(); d.write(doc); d.close(); } catch (err) { f.parentNode.removeChild(f); reportWindow(doc, what); return; }
   var oldTitle = document.title, done = false;
   var go = function () {
     if (done) return; done = true;
     document.title = title;
-    try { w.focus(); w.print(); } catch (err) { reportWindow(doc); }
+    try { w.focus(); w.print(); } catch (err) { reportWindow(doc, what); }
     setTimeout(function () { document.title = oldTitle; }, 1500);
   };
   var ready = function () { var fr = d.fonts && d.fonts.ready; if (fr && fr.then) fr.then(function () { setTimeout(go, 60); }); else setTimeout(go, 60); };
@@ -1046,6 +1053,49 @@ function openReport() {
   imgs.forEach(function (im) { if (im.complete) { left -= 1; if (!left) ready(); } else im.onload = im.onerror = function () { left -= 1; if (!left) ready(); }; });
   setTimeout(go, 2500);
   toast('인쇄 창의 대상에서 PDF로 저장을 고르세요.');
+}
+/* 입론 준비서: 선생님은 논제가 들어간 빈 양식을, 학생은 입론 정리에 쓴 내용이 채워진 양식을 출력해요. */
+var PREP_CSS = "@page{size:A4;margin:12mm 13mm}html,body{margin:0;padding:0;background:#fff}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+  ".pp{color:#2A1C12;font:14px/1.6 'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo','Noto Sans KR','Noto Sans CJK KR',sans-serif;word-break:keep-all}.pp *{box-sizing:border-box}" +
+  ".pp-top{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px solid #3A2418;padding-bottom:6px;margin-bottom:10px}" +
+  ".pp-top small{font-size:11.5px;color:#8A6418;letter-spacing:1px}.pp-top h1{margin:0;font-size:26px;letter-spacing:6px;line-height:1.2}.pp-case{font-size:11.5px;color:#6A4E36;text-align:right}" +
+  ".pp-info{width:100%;border-collapse:collapse;margin-bottom:10px}.pp-info th,.pp-info td{border:1.5px solid #3A2418;padding:5px 8px;font-size:13.5px;text-align:left;vertical-align:middle}" +
+  ".pp-info th{width:76px;background:#F3E6C8;font-weight:700;white-space:nowrap}.pp-ck{display:inline-flex;align-items:center;gap:4px;margin-right:12px;white-space:nowrap}" +
+  ".pp-box{display:inline-block;width:12px;height:12px;border:1.5px solid #3A2418;text-align:center;line-height:10px;font-size:11px;font-weight:700}" +
+  ".pp-sec{border:1.5px solid #3A2418;margin-bottom:8px;break-inside:avoid}.pp-h{display:flex;align-items:center;gap:8px;background:#F3E6C8;border-bottom:1.5px solid #3A2418;padding:4px 9px;font-weight:700;font-size:14px}" +
+  ".pp-h em{font-style:normal;font-weight:400;font-size:12px;color:#6A4E36}.pp-b{padding:6px 10px;min-height:calc(var(--n,2) * 30px + 12px);background-image:linear-gradient(to bottom,transparent 29px,#CDBB94 29px);background-size:100% 30px;background-repeat:repeat-y;background-origin:content-box;background-clip:content-box;font-size:14px;line-height:30px;white-space:pre-wrap}" +
+  ".pp-b.fill{background:none}.pp-types{padding:6px 10px 4px;border-bottom:1px dashed #C9B48A;font-size:12.5px}.pp-src{padding:5px 10px;border-top:1px dashed #C9B48A;font-size:12.5px;color:#6A4E36;min-height:30px}" +
+  ".pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pp-grid .pp-sec{margin-bottom:0}.pp-row{margin-bottom:8px}" +
+  ".pp-tip{margin-top:8px;font-size:12px;color:#6A4E36;border-top:1.5px dashed #C9B48A;padding-top:6px}";
+function prepName(c, who) {
+  var t = ('입론 준비서_' + (who ? who + '_' : '') + (c.topic || '').replace(/\s+/g, ' ').trim()).replace(/[\\/:*?"<>|.]/g, '').slice(0, 120);
+  return t.replace(/_$/, '');
+}
+function prepHtml(P) {
+  var ck = function (on, t) { return '<span class="pp-ck"><span class="pp-box">' + (on ? '✓' : '') + '</span>' + t + '</span>'; };
+  var box = function (txt, n) { return '<div class="pp-b' + (txt ? ' fill' : '') + '" style="--n:' + n + '">' + esc(txt || '') + '</div>'; };
+  var sec = function (title, hint, inner) { return '<div class="pp-sec"><div class="pp-h">' + title + (hint ? '<em>' + hint + '</em>' : '') + '</div>' + inner + '</div>'; };
+  var rs = P.rs && P.rs.length ? P.rs : ['', ''], gs = P.gs && P.gs.length ? P.gs : [{ t: '', x: '' }, { t: '', x: '' }];
+  if (!P.filled) { while (rs.length < 2) rs.push(''); while (gs.length < 2) gs.push({ t: '', x: '' }); }
+  var nm = function (w, k, len) { return w + (len > 1 ? ' ' + NUMS[k] : ''); };
+  var ev = function (g, k) {
+    return sec(nm('근거', k, gs.length), '이유를 뒷받침하는 자료', '<div class="pp-types">' + EV_TYPES.map(function (t) { return ck(g.t === t, t); }).join('') + '</div>' + box(g.x, 5) + '<div class="pp-src">출처: ' + esc(g.s || '') + '</div>');
+  };
+  return '<div class="pp"><div class="pp-top"><div><small>토론 대법정 · 이의 있음!</small><h1>입론 준비서</h1></div><div class="pp-case">' + (P.caseNo ? '사건 ' + esc(P.caseNo) + '<br>' : '') + '반대 신문식 토론</div></div>' +
+    '<table class="pp-info"><tr><th>논제</th><td colspan="5"><b>' + esc(P.topic || '') + '</b></td></tr>' +
+    '<tr><th>이름</th><td style="width:24%">' + esc(P.name || '') + '</td><th>우리 측</th><td>' + ck(P.side === 'pro', '찬성') + ck(P.side === 'con', '반대') + '</td><th>맡은 발언</th><td>' + ck(P.slot === 'ip1', '입론 1') + ck(P.slot === 'ip2', '입론 2') + '</td></tr></table>' +
+    (P.filled && !P.d ? '' : '<div class="pp-row">' + sec('용어 정의', '필요할 때만 · 논제의 주요 용어와 논의 범위', box(P.d, 3)) + '</div>') +
+    '<div class="pp-row">' + sec('주장', '논제에 대한 우리 측 주장', box(P.c, 3)) + '</div>' +
+    '<div class="pp-grid pp-row">' + rs.map(function (r, k) { return sec(nm('이유', k, rs.length), '주장을 뒷받침하는 까닭', box(r, 5)); }).join('') + '</div>' +
+    '<div class="pp-grid">' + gs.map(ev).join('') + '</div>' +
+    '<div class="pp-tip">다 쓰면 토론 대법정의 [입론 정리] 탭에 옮겨 적어요. 입론 차례가 되면 칠판 대사창에 그대로 떠요. 근거 자료는 [근거 자료] 탭에 출처와 함께 올려요.</div></div>';
+}
+function prepDoc(P, title) {
+  return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + PREP_CSS + '</style></head><body>' + prepHtml(P) + '</body></html>';
+}
+function openPrep(P, title) {
+  if (DEMO) { demoReport(prepDoc(P, title), '입론 준비서'); return; }
+  printDoc(prepDoc(P, title), title, '입론 준비서');
 }
 /* 입론 정리를 칠판 대사창에: 쟁점이 여러 줄이면 8초마다 넘겨 보여 줘요. */
 function argSlides(N) {
@@ -1269,6 +1319,13 @@ function stuAction(a, ds, el) {
     }
     U.key = null; stuUpdate(); return;
   }
+  if (a === 'argPrep') {
+    var ps = m && m.team, pm = argMine(ps), psl = pm.indexOf(U.as) >= 0 ? U.as : pm[0]; if (!psl) return;
+    var PD = argEditable(ps, psl) ? argDraftOf(ps, psl) : (argOf(ps, psl) || { d: null, c: '', rs: [], gs: [] }), pcf = cfg();
+    openPrep({ filled: true, topic: pcf.topic, caseNo: pcf.caseNo, name: U.name, side: ps, slot: psl, d: PD.d, c: PD.c,
+      rs: (PD.rs || []).filter(Boolean), gs: (PD.gs || []).filter(function (g) { return g && g.x; }) }, prepName(pcf, U.name));
+    return;
+  }
   if (a === 'argFix') {
     var an2 = argNow(); if (!an2) return;
     var N2 = an2.A, gv2 = function (id, v) { var el2 = $('#' + id); return el2 ? el2.value.trim().slice(0, 150) : v; };
@@ -1455,7 +1512,7 @@ function evidPanelHtml(side) {
   var form = can.length ? '<div style="display:flex;flex-direction:column;gap:6px;border-top:3px dashed #3A2418;padding-top:10px">' +
       (can.length > 1 ? '<div style="display:flex;gap:6px;align-items:center"><span class="small muted">어느 입론?</span>' + can.map(function (sl) { return chip(evs === sl, 'evs', sl, SLOT_NAME[sl]); }).join('') + '</div>' : '') +
       '<div style="display:flex;gap:6px;flex-wrap:wrap">' + EV_TYPES.map(function (t) { return chip(ety === t, 'ety', t, t); }).join('') + '</div>' +
-      '<input id="evT" class="field" style="height:42px;font-size:16px;padding:0 9px" placeholder="자료 이름 (예: 학생회 설문 결과)" value="' + esc(U.et || '') + '">' +
+      '<input id="evT" class="field" style="height:42px;font-size:16px;padding:0 9px" placeholder="자료 이름 (예: 농림축산식품부 통계)" value="' + esc(U.et || '') + '">' +
       '<div style="display:flex;gap:6px"><input id="evS" class="field" style="height:42px;flex:1;min-width:0;font-size:16px;padding:0 9px" placeholder="출처 (기관, 연도)" value="' + esc(U.es || '') + '"><button class="pb notch b-brass" data-act="evPost" style="height:42px;padding:0 12px;font-size:16px">등록</button></div>' +
     '</div>'
     : '<div class="notch box muted" style="padding:10px 12px;font-size:14px;line-height:1.6">' + (live().phase === 'lobby' ? '입론 칸을 맡으면 여기에서 근거 자료를 넣을 수 있어요.' : '근거 자료는 입론을 맡은 학생이 넣어요.') + '</div>';
@@ -1478,7 +1535,7 @@ function argPanelHtml(side) {
   var head = '<section class="abs notch pp" style="left:12px;top:123px;width:432px;height:665px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:10px">' + leftTabs(side, 'arg') +
     '<div class="small muted" style="font-size:13px;line-height:1.5">' + (can ? '준비하는 동안은 나만 봐요. 그 입론이 시작되면 칠판 대사창과 배심원 화면에 뜨고, 판결문에 남아요.' : '입론이 시작되어 고칠 수 없어요. 다르게 말한 부분은 속기사가 고쳐요.') + '</div>' +
     (mine.length > 1 ? '<div style="display:flex;gap:6px;align-items:center"><span class="small muted">어느 입론?</span>' + mine.map(function (k) { return chip(sl === k, 'as', k, SLOT_NAME[k]); }).join('') + '</div>' : '');
-  if (!can) { var N0 = argOf(side, sl); U.adKey = null; return head + '<div style="flex:1;min-height:0;overflow:auto">' + (N0 ? argHtml(N0, 15) : '<div class="muted" style="font-size:15px">정리한 내용이 없어요.</div>') + '</div></section>'; }
+  if (!can) { var N0 = argOf(side, sl); U.adKey = null; return head + '<div style="flex:1;min-height:0;overflow:auto">' + (N0 ? argHtml(N0, 15) : '<div class="muted" style="font-size:15px">정리한 내용이 없어요.</div>') + '</div>' + (N0 ? '<button class="pb notch b-paper" data-act="argPrep" style="height:44px;font-size:16px;flex-shrink:0">입론 준비서로 저장 (PDF)</button>' : '') + '</section>'; }
   var D = argDraftOf(side, sl); U.adKey = argKey(side, sl);
   var ta = function (id, ph, val) { return '<textarea id="' + id + '" class="field" maxlength="150" style="font-size:16px;line-height:22px;padding:6px 9px;height:52px;resize:none;flex-shrink:0" placeholder="' + ph + '">' + esc(val || '') + '</textarea>'; };
   var del = function (act, n) { return '<button data-act="' + act + '" data-n="' + n + '" aria-label="지우기" style="border:0;background:none;font-size:18px;line-height:1;cursor:pointer;padding:0 4px">×</button>'; };
@@ -1493,7 +1550,7 @@ function argPanelHtml(side) {
         ta('argG_' + k, '이유를 뒷받침하는 근거를 써요.', g.x);
     }).join('') + plus('argGAdd', '근거');
   return head + '<div style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px">' + body + '</div>' +
-    '<button class="pb notch b-brass" data-act="argSave" style="height:48px;font-size:18px;flex-shrink:0">저장</button></section>';
+    '<div style="display:flex;gap:8px;flex-shrink:0"><button class="pb notch b-brass" data-act="argSave" style="height:48px;font-size:18px;flex:1">저장</button><button class="pb notch b-paper" data-act="argPrep" style="height:48px;font-size:15px;padding:0 12px">준비서 PDF</button></div></section>';
 }
 function boardHtml(side) {
   if (S.stu.lt === 'ev') return evidPanelHtml(side);
@@ -1756,7 +1813,7 @@ window.COURT_READY = true;
   if (DEMO === 'teacher') {
     var c = lsGet('court_teacher', null);
     if (c && lsGet('court_room_' + c, null)) { S.code = c; go('main'); return; }
-    S.setup = { topic: '학교 매점에서 탄산음료 판매를 금지해야 한다', type: '정책', sub: '도입형', time: '1차시' };
+    S.setup = { topic: '반려동물 보유세를 부과해야 한다', type: '정책', sub: '도입형', time: '1차시' };
     go('setup'); return;
   }
   var code = param('code'), name = param('name'), team = param('team');
