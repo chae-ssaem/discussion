@@ -533,7 +533,7 @@ function viewSetup() {
     '</header>' +
     '<section class="abs notch pp" style="left:12px;top:111px;width:700px;height:456px;padding:21px 24px;display:flex;flex-direction:column;gap:12px">' +
       '<label for="topic" class="g11b" style="font-size:28px">① 논제</label>' +
-      '<input id="topic" class="field notch g11b" style="height:60px" placeholder="반려동물 보유세를 부과해야 한다" value="' + esc(st.topic) + '">' +
+      '<input id="topic" class="field notch g11b" style="height:60px" placeholder="반려동물 보유세를 부과해야 한다." value="' + esc(st.topic) + '">' +
       '<div class="g11b t22" style="margin-top:3px">논제 진술 점검</div>' +
       '<div id="checks" style="display:flex;flex-direction:column;gap:9px"></div>' +
     '</section>' +
@@ -1814,6 +1814,7 @@ function stuVerdict() {
 }
 function stenoState() {
   var U = S.stu, L = live(), s = STEPS[curStepIdx()], cross = s.kind === '반대 신문';
+  if (U.skStep !== L.step) { U.skStep = L.step; U.sk = 'q'; }   // 새 반대 신문 단계는 질문부터 받아 적어요
   var qs = L.qstage && L.qstage.step === L.step ? L.qstage : null;
   if (qs && qs.at !== U.qsAt) { U.qsAt = qs.at; U.ss = null; }
   var done = ladderStages();
@@ -1935,7 +1936,7 @@ window.COURT_READY = true;
   if (DEMO === 'teacher') {
     var c = lsGet('court_teacher', null);
     if (c && lsGet('court_room_' + c, null)) { S.code = c; go('main'); return; }
-    S.setup = { topic: '반려동물 보유세를 부과해야 한다', type: '정책', sub: '도입형', time: '1차시' };
+    S.setup = { topic: '반려동물 보유세를 부과해야 한다.', type: '정책', sub: '도입형', time: '1차시' };
     go('setup'); return;
   }
   var code = param('code'), name = param('name'), team = param('team');
