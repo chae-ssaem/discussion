@@ -382,9 +382,9 @@ function argNorm(A) {
   if (!A) return null;
   if (A.rows) {
     var R = A.rows.filter(function (r) { return r && (r.c || r.r || r.g); });
-    return { d: null, c: R.map(function (r) { return r.c; }).filter(Boolean).join(' '), rs: R.map(function (r) { return r.r; }).filter(Boolean), gs: R.map(function (r) { return r.g; }).filter(Boolean).map(function (x) { return { t: '', x: x }; }) };
+    return { d: null, c: R.map(function (r) { return r.c; }).filter(Boolean).join(' '), rs: R.map(function (r) { return r.r; }).filter(Boolean), gs: R.map(function (r) { return r.g; }).filter(Boolean).map(function (x) { return { t: '', x: x }; }), p: '' };
   }
-  return { d: A.d || null, c: A.c || '', rs: (A.rs || []).filter(Boolean), gs: (A.gs || []).filter(function (g) { return g && g.x; }) };
+  return { d: A.d || null, c: A.c || '', rs: (A.rs || []).filter(Boolean), gs: (A.gs || []).filter(function (g) { return g && g.x; }), p: A.p || '' };   // p: 반론에 대한 고려 (입론하는 학생만 봐요)
 }
 function argOf(side, slot) {
   var A = argRaw(side, slot), o = slotOwner(side, slot);
@@ -1159,14 +1159,14 @@ function prepHtml(P) {
   };
   var pairs = ''; for (var k = 0; k < rows; k++) pairs += pair(k);
   return '<div class="pp"><div class="pp-page' + (F ? '' : ' blank') + '">' +
-    '<div class="pp-hd"><span class="pp-brand">토론 대법정</span><span class="pp-ttl">입론 준비서<small>주장 · 이유 · 근거</small></span>' +
+    '<div class="pp-hd"><span class="pp-brand">토론 대법정</span><span class="pp-ttl">입론 준비서</span>' +
     '<span class="pp-topic"><b>논제</b>' + (P.topic ? esc(P.topic) : '<i></i>') + '</span></div>' +
     '<div class="pp-info"><span class="pp-f">학번 <i style="width:20mm"></i></span><span class="pp-f">이름 <i style="min-width:32mm">' + esc(P.name || '') + '</i></span>' +
     '<span class="pp-side">입장 ' + ck(P.side === 'pro', '찬성 측', 'pro') + ck(P.side === 'con', '반대 측', 'con') + (isLD() ? '' : '<em>|</em>맡은 발언 ' + ck(P.slot === 'ip1', '입론 1', 'slot') + ck(P.slot === 'ip2', '입론 2', 'slot')) + '</span></div>' +
     (F && !P.d ? '' : box('', '용어 정의', '', lines(P.d, 2))) +
     box('pp-claim', '주장', '', lines(P.c, F ? 2 : 3)) +
     pairs +
-    box('pp-rebut', '반론에 대한 고려', '', lines('', F ? 3 : 4)) +
+    box('pp-rebut', '반론에 대한 고려', '', lines(F ? P.p : '', F ? 3 : 4)) +
     '<div class="pp-foot"><span>토론 대법정 · 입론 준비서</span><span>' + (P.caseNo ? '사건 ' + esc(P.caseNo) : '반대 신문식 토론') + '</span></div></div></div>';
 }
 function prepDoc(P, title) {
@@ -1331,9 +1331,9 @@ function viewStudent(info) {
     if (e.target.id === 'evS') U.es = e.target.value;
     if (e.target.id === 'stText') U.st = e.target.value;
     if (e.target.dataset && e.target.dataset.plan) { var pk = e.target.dataset.plan.split(':'), pl = U.plan[pk[0]] = U.plan[pk[0]] || {}; pl[pk[1]] = Object.assign({}, pl[pk[1]], { t: e.target.value }); savePlan(); }
-    if (/^arg[DCRGS]/.test(e.target.id || '') && S.stu.adKey && S.stu.adraft && S.stu.adraft[S.stu.adKey]) {
+    if (/^arg[DCRGSP]/.test(e.target.id || '') && S.stu.adKey && S.stu.adraft && S.stu.adraft[S.stu.adKey]) {
       var D0 = S.stu.adraft[S.stu.adKey], v0 = e.target.value, m0 = e.target.id.match(/^arg([RGS])_(\d+)$/);
-      if (e.target.id === 'argD') D0.d = v0; else if (e.target.id === 'argC') D0.c = v0; else if (m0) { if (m0[1] === 'R') D0.rs[+m0[2]] = v0; else if (D0.gs[+m0[2]]) D0.gs[+m0[2]][m0[1] === 'S' ? 's' : 'x'] = v0; }
+      if (e.target.id === 'argD') D0.d = v0; else if (e.target.id === 'argC') D0.c = v0; else if (e.target.id === 'argP') D0.p = v0; else if (m0) { if (m0[1] === 'R') D0.rs[+m0[2]] = v0; else if (D0.gs[+m0[2]]) D0.gs[+m0[2]][m0[1] === 'S' ? 's' : 'x'] = v0; }
     }
     if (e.target.id && /^ae_/.test(e.target.id)) { (S.stu.aedit = S.stu.aedit || {})[e.target.id] = e.target.value; }
     if (e.target.dataset && e.target.dataset.note != null) { U.notes[e.target.dataset.note] = Object.assign({}, U.notes[e.target.dataset.note], { t: e.target.value }); lsSet('court_notes_' + info.code + '_' + S.pid, U.notes); }
@@ -1401,7 +1401,7 @@ function stuAction(a, ds, el) {
     if (a === 'argSave') {
       var cut = function (x) { return (x || '').trim().slice(0, 150); };
       var rec2 = { kind: 'arg', side: aside, slot: asl, by: S.pid, name: U.name, rows: null, d: D.d != null && cut(D.d) ? cut(D.d) : null, c: cut(D.c),
-        rs: D.rs.map(cut).filter(Boolean), gs: D.gs.map(function (g) { var o = { t: g.t || '', x: cut(g.x) }, sr = (g.s || '').trim().slice(0, 80); if (sr) o.s = sr; return o; }).filter(function (g) { return g.x; }), at: now() };
+        rs: D.rs.map(cut).filter(Boolean), gs: D.gs.map(function (g) { var o = { t: g.t || '', x: cut(g.x) }, sr = (g.s || '').trim().slice(0, 80); if (sr) o.s = sr; return o; }).filter(function (g) { return g.x; }), p: (D.p || '').trim().slice(0, 300), at: now() };
       if (!rec2.c && !rec2.rs.length && !rec2.gs.length) { toast('주장 · 이유 · 근거를 써 주세요.'); return; }
       var apt = {}; apt['evid.arg_' + argKey(aside, asl)] = rec2; store.patch(S.code, apt); U.typedAt = 0; toast('저장했어요.');
     }
@@ -1411,7 +1411,7 @@ function stuAction(a, ds, el) {
     var ps = m && m.team, pm = argMine(ps), psl = pm.indexOf(U.as) >= 0 ? U.as : pm[0]; if (!psl) return;
     var PD = argEditable(ps, psl) ? argDraftOf(ps, psl) : (argOf(ps, psl) || { d: null, c: '', rs: [], gs: [] }), pcf = cfg();
     openPrep({ filled: true, topic: pcf.topic, caseNo: pcf.caseNo, name: U.name, side: ps, slot: psl, d: PD.d, c: PD.c,
-      rs: (PD.rs || []).filter(Boolean), gs: (PD.gs || []).filter(function (g) { return g && g.x; }) }, prepName(pcf, U.name));
+      rs: (PD.rs || []).filter(Boolean), gs: (PD.gs || []).filter(function (g) { return g && g.x; }), p: PD.p || '' }, prepName(pcf, U.name));
     return;
   }
   if (a === 'argFix') {
@@ -1612,8 +1612,8 @@ function evidPanelHtml(side) {
 function argDraftOf(side, sl) {
   var U = S.stu, k = argKey(side, sl); U.adraft = U.adraft || {};
   if (!U.adraft[k]) {
-    var A = argRaw(side, sl), N = A && A.by === S.pid ? argNorm(A) : { d: null, c: '', rs: [], gs: [] };
-    U.adraft[k] = { d: N.d, c: N.c, rs: N.rs.length ? N.rs.slice() : [''], gs: N.gs.length ? N.gs.map(function (g) { return { t: g.t || '통계 수치', x: g.x, s: g.s || '' }; }) : [{ t: '통계 수치', x: '', s: '' }] };
+    var A = argRaw(side, sl), N = A && A.by === S.pid ? argNorm(A) : { d: null, c: '', rs: [], gs: [], p: '' };
+    U.adraft[k] = { d: N.d, c: N.c, p: N.p || '', rs: N.rs.length ? N.rs.slice() : [''], gs: N.gs.length ? N.gs.map(function (g) { return { t: g.t || '통계 수치', x: g.x, s: g.s || '' }; }) : [{ t: '통계 수치', x: '', s: '' }] };
   }
   return U.adraft[k];
 }
@@ -1623,7 +1623,7 @@ function argPanelHtml(side) {
   var head = '<section class="abs notch pp" style="left:12px;top:123px;width:432px;height:665px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:10px">' + leftTabs(side, 'arg') +
     '<div class="small muted" style="font-size:13px;line-height:1.5">' + (can ? '준비하는 동안 근거는 우리 팀만 볼 수 있어요. 그 입론이 시작되면 칠판 대사창과 배심원 화면에 뜨고, 판결문에 남아요.' : '입론이 시작되어 고칠 수 없어요. 다르게 말한 부분은 속기사가 고쳐요.') + '</div>' +
     (mine.length > 1 ? '<div style="display:flex;gap:6px;align-items:center"><span class="small muted">어느 입론?</span>' + mine.map(function (k) { return chip(sl === k, 'as', k, SLOT_NAME[k]); }).join('') + '</div>' : '');
-  if (!can) { var N0 = argOf(side, sl); U.adKey = null; return head + '<div style="flex:1;min-height:0;overflow:auto">' + (N0 ? argHtml(N0, 15) : '<div class="muted" style="font-size:15px">정리한 내용이 없어요.</div>') + '</div>' + (N0 ? '<button class="pb notch b-paper" data-act="argPrep" style="height:44px;font-size:16px;flex-shrink:0">입론 준비서로 저장 (PDF)</button>' : '') + '</section>'; }
+  if (!can) { var N0 = argOf(side, sl); U.adKey = null; return head + '<div style="flex:1;min-height:0;overflow:auto">' + (N0 ? argHtml(N0, 15) : '<div class="muted" style="font-size:15px">정리한 내용이 없어요.</div>') + (N0 && N0.p ? '<div class="notch box" style="margin-top:8px;padding:8px 10px;font-size:15px;line-height:1.55"><b class="g11b">반론에 대한 고려</b> <span class="small muted">나만 봐요</span><br>' + esc(N0.p) + '</div>' : '') + '</div>' + (N0 ? '<button class="pb notch b-paper" data-act="argPrep" style="height:44px;font-size:16px;flex-shrink:0">입론 준비서로 저장 (PDF)</button>' : '') + '</section>'; }
   var D = argDraftOf(side, sl); U.adKey = argKey(side, sl);
   var ta = function (id, ph, val) { return '<textarea id="' + id + '" class="field" maxlength="150" style="font-size:16px;line-height:22px;padding:6px 9px;height:52px;resize:none;flex-shrink:0" placeholder="' + ph + '">' + esc(val || '') + '</textarea>'; };
   var del = function (act, n) { return '<button data-act="' + act + '" data-n="' + n + '" aria-label="지우기" style="border:0;background:none;font-size:18px;line-height:1;cursor:pointer;padding:0 4px">×</button>'; };
@@ -1637,7 +1637,9 @@ function argPanelHtml(side) {
         '<div style="display:flex;gap:4px;flex-wrap:wrap;flex-shrink:0">' + EV_TYPES.map(function (t) { return '<button class="tog notch' + (g.t === t ? ' on' : '') + '" data-act="argGT" data-n="' + k + '" data-v="' + t + '" aria-pressed="' + (g.t === t) + '" style="height:28px;padding:0 7px;font-size:12px">' + t + '</button>'; }).join('') + '</div>' +
         ta('argG_' + k, '이유를 뒷받침하는 근거를 써요.', g.x) +
         '<input id="argS_' + k + '" class="field" maxlength="80" style="height:38px;font-size:15px;padding:0 9px;flex-shrink:0" placeholder="출처 (기관, 연도)" value="' + esc(g.s || '') + '">';
-    }).join('') + plus('argGAdd', '근거');
+    }).join('') + plus('argGAdd', '근거') +
+    lab('반론에 대한 고려', '<span class="small muted" style="font-size:12px">나만 봐요 · 칠판에 안 떠요</span>') +
+    '<textarea id="argP" class="field" maxlength="300" style="font-size:16px;line-height:22px;padding:6px 9px;height:96px;resize:none;flex-shrink:0" placeholder="예상 반론과 그에 대한 반박을 써요.">' + esc(D.p || '') + '</textarea>';
   return head + '<div style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px">' + body + '</div>' +
     '<div style="display:flex;gap:8px;flex-shrink:0"><button class="pb notch b-brass" data-act="argSave" style="height:48px;font-size:18px;flex:1">저장</button><button class="pb notch b-paper" data-act="argPrep" style="height:48px;font-size:15px;padding:0 12px">준비서 PDF</button></div></section>';
 }
