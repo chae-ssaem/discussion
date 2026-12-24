@@ -456,10 +456,9 @@ function issueStats() {
     return { name: name, up: up, down: down, pct: pct, status: pct === null ? '판정 전' : (pct > 50 ? '입증' : pct < 50 ? '반박' : '팽팽') };
   });
 }
-function opinionPct() {
-  var st = issueStats(), up = 0, n = 0;
-  st.forEach(function (s) { if (s.judge) { up += s.pct === 100 ? 1 : 0; n += 1; } else { up += s.up; n += s.up + s.down; } });
-  return n ? Math.round(up / n * 100) : 50;
+function opinionPct() {   // 쟁점마다 비율을 낸 뒤 평균을 내요. 재판장이 정한 쟁점은 입증 100, 반박 0으로 넣고, 판정 전인 쟁점은 빼요.
+  var ps = issueStats().map(function (s) { return s.pct; }).filter(function (p) { return p !== null; });
+  return ps.length ? Math.round(ps.reduce(function (a, b) { return a + b; }, 0) / ps.length) : 50;
 }
 function curQuestion() { var q = live().question; return q && q.step === live().step ? q : null; }
 /* 속기사가 질문 종류를 여러 개 켜면 stages에 모두 담겨요. stage는 가장 나중 단계예요. */
