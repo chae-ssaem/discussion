@@ -1341,6 +1341,7 @@ function viewStudent(info) {
     if (!act || !document.querySelector('[data-act="' + act + '"]')) return;
     e.preventDefault(); stuAction(act, {}, e.target);
   });
+  $('#stage').addEventListener('scroll', askMore, true);
   $('#stage').addEventListener('compositionstart', function () { U.composing = true; });
   $('#stage').addEventListener('compositionend', function () { U.composing = false; U.typedAt = now(); });
   $('#stage').oninput = function (e) {
@@ -1458,6 +1459,7 @@ function stuAction(a, ds, el) {
     store.patch(S.code, mp); U.mt = ''; U.typedAt = 0; $('#memoText').value = ''; U.refocus = 'memoText'; toast('팀 작전판에 올렸어요.'); return;
   }
   if (a === 'memoDel') { var dp = {}; dp['memo.' + ds.id] = null; store.patch(S.code, dp); return; }
+  if (a === 'askMore') { var as0 = $('#askScr'); if (as0) as0.scrollTo({ top: as0.scrollHeight, behavior: 'smooth' }); return; }
   if (a === 'sk') { U.sk = ds.v; U.key = null; stuUpdate(); return; }
   if (a === 'ss') {
     var cur0 = stenoState().stages.slice(), at0 = cur0.indexOf(ds.v);
@@ -1571,6 +1573,8 @@ function stuUpdate() {
   $('#sv').innerHTML = html;
   U.scrLayout = layout;
   if (saved) [].forEach.call($('#sv').querySelectorAll(SCR), function (x, i) { if (saved[i]) x.scrollTop = saved[i]; });
+  var al = $('#askLog'); if (al && U.alK !== al.dataset.k) { al.scrollTop = al.scrollHeight; U.alK = al.dataset.k; }   // 새 질문이 올라오면 가장 최근 질문이 보여요
+  askMore();
   var jl = $('#juryLog'); if (jl) { if (U.jlK !== jl.dataset.k || (U.jlN !== jl.dataset.n && jlBottom)) jl.scrollTop = jl.scrollHeight; U.jlK = jl.dataset.k; U.jlN = jl.dataset.n; }
   if (keep) { var el = keep.id ? $('#' + keep.id) : keep.plan ? $('[data-plan="' + keep.plan + '"]') : $('[data-note="' + keep.note + '"]'); if (el) { el.focus({ preventScroll: true }); try { var ln = el.value.length; el.setSelectionRange(Math.min(keep.a, ln), Math.min(keep.b, ln)); el.scrollTop = keep.top; } catch (e) {} if (keep.re && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } }
   stuTick();
@@ -1743,10 +1747,12 @@ function evidenceMini() {
     ev.map(function (e) { return '<span style="font-size:14px">' + evidNo(e) + ' [' + esc(e.type) + '] ' + esc(e.title) + ' <span class="muted">· ' + esc(e.src || '출처 없음') + '</span></span>'; }).join('') + '</div>';
 }
 /* 질문자 화면: 상대 입론의 공개된 근거 자료를 보며 신뢰성을 따져요. */
+/* 질문자 화면: 아래에 더 있으면 [상대 근거 자료 보기]를 띄워요. */
+function askMore() { var e = $('#askScr'), b = $('#askMore'); if (e && b) b.style.visibility = e.scrollHeight - e.clientHeight - e.scrollTop > 12 ? 'visible' : 'hidden'; }
 function evidenceOpp() {
   var side = me() && me().team, ev = evidSeen(side).filter(function (e) { return e.side !== side; });
-  return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:6px"><div class="g11b" style="font-size:18px">상대 근거 자료</div>' +
-    '<div style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px">' + (ev.length ? ev.map(function (e) { return evidItem(e, side, true); }).join('') : '<div class="muted" style="font-size:15px">상대 입론이 시작되면 그 근거 자료가 여기에 떠요.</div>') + '</div></div>';
+  return '<div style="display:flex;flex-direction:column;gap:6px"><div class="g11b" style="font-size:18px">상대 근거 자료' + (ev.length ? ' ' + ev.length + '개' : '') + '</div>' +
+    '<div style="display:flex;flex-direction:column;gap:6px">' + (ev.length ? ev.map(function (e) { return evidItem(e, side, true); }).join('') : '<div class="muted" style="font-size:15px">상대 입론이 시작되면 그 근거 자료가 여기에 떠요.</div>') + '</div></div>';
 }
 function evidenceHtml() {
   var side = me() && me().team, ev = evidSeen(side);
@@ -1783,17 +1789,18 @@ function debaterHtml(mode) {
     var stn = stenos(), text = U.ask.text != null ? U.ask.text : frameFor(stage, U.ask.crit);
     right = '<section ' + P + '>' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span class="g11b" style="font-size:28px;color:#8A6418">질문 연쇄</span><span class="muted" style="font-size:13px">확인 → 검증 → 인정 요구 순서로 이으면 점수가 두 배예요.</span></div>' +
+      '<div id="askScr" style="flex:1;min-height:0;overflow:auto"><div style="display:flex;flex-direction:column;gap:15px">' +   // 내용이 길어지면 이 안에서 스크롤해요
       '<div class="muted" style="font-size:15px">' + (stn.length ? '질문은 말로 해요. 지금 하는 질문의 종류를 누르면 속기사 ' + josa(esc(stn[0].name) + (stn.length > 1 ? ' 외 ' + (stn.length - 1) + '명' : ''), '이', '가') + ' 받아 적어요.' : '속기사가 없어서 질문을 직접 적어 올려요.') + '</div>' +
-      (items.length ? '<div style="display:flex;flex-direction:column;gap:6px;max-height:132px;overflow:auto">' + items.map(function (x) { return '<div class="notch" style="background:#E6EEDF;box-shadow:inset 0 0 0 3px #3A2418,inset 0 0 0 6px #9DBE95;padding:9px 15px;font-size:16px"><span class="g11b" style="color:#4E7A4A">' + qLabel(x) + ' ✓</span> ' + esc(x.text) + '</div>'; }).join('') + '</div>' : '') +
+      (items.length ? '<div id="askLog" data-k="' + L.step + '-' + items.length + '" style="display:flex;flex-direction:column;gap:6px;max-height:132px;overflow:auto">' + items.map(function (x) { return '<div class="notch" style="background:#E6EEDF;box-shadow:inset 0 0 0 3px #3A2418,inset 0 0 0 6px #9DBE95;padding:9px 15px;font-size:16px"><span class="g11b" style="color:#4E7A4A">' + qLabel(x) + ' ✓</span> ' + esc(x.text) + '</div>'; }).join('') + '</div>' : '') +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">' + QSTAGES.map(function (stg, i) { return '<button class="tog notch' + (stg === stage ? ' on' : '') + '" data-act="stage" data-v="' + stg + '" style="height:54px;font-size:22px">' + (i + 1) + '. ' + stg + (stg === rec && stg !== stage ? ' ◀' : '') + '</button>'; }).join('') + '</div>' +
       '<div class="muted" style="font-size:15px">' + STAGE_HINT[stage] + '</div>' +
       (stage === '검증 질문' ? '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">' + CRIT.map(function (c) { return '<button class="tog notch' + (U.ask.crit === c[0] ? ' on' : '') + '" data-act="crit" data-v="' + c[0] + '" style="height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><span class="g11b t22">' + c[0] + '</span><span class="small">' + (C.kor ? c[2] : c[1]) + '</span></button>'; }).join('') + '</div>' : '') +
       (stn.length
         ? '<div class="notch box" style="padding:15px 18px;display:flex;flex-direction:column;gap:6px"><span class="g11b" style="font-size:16px;color:#8A6418">이렇게 물어보세요</span><span class="t22" style="line-height:34px">' + esc(frameFor(stage, U.ask.crit)) + '</span><span class="muted" style="font-size:13px">[ ] 안은 상대가 한 말로 바꿔서 말해요. 예/아니요로 답할 수 있게 짧게 물어요.</span></div>'
         : '<textarea id="qText" class="field notch" rows="3" style="height:120px">' + esc(text) + '</textarea>') +
-      evidenceOpp() +
-      '<div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:12px"><div style="display:flex;gap:9px;flex-wrap:wrap">' + ['✕ 개방형 질문', '✕ 새로운 논증', '✕ 인신공격의 오류'].map(function (x) { return '<span class="small" style="color:#8A4B4B;box-shadow:inset 0 0 0 3px #B07070;padding:6px 9px">' + x + '</span>'; }).join('') + '</div>' +
-      (stn.length ? '' : '<button class="pb notch b-brass" data-act="ask" style="height:60px;padding:0 30px">질문하기 ▶</button>') + '</div></section>';
+      evidenceOpp() + '</div></div>' +
+      '<div style="flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:12px"><div style="display:flex;gap:9px;flex-wrap:wrap">' + ['✕ 개방형 질문', '✕ 새로운 논증', '✕ 인신공격의 오류'].map(function (x) { return '<span class="small" style="color:#8A4B4B;box-shadow:inset 0 0 0 3px #B07070;padding:6px 9px">' + x + '</span>'; }).join('') + '</div>' +
+      '<div style="display:flex;align-items:center;gap:12px"><button id="askMore" class="tog notch" data-act="askMore" style="visibility:hidden;height:36px;padding:0 12px;font-size:15px;white-space:nowrap">상대 근거 자료 보기 ▼</button>' + (stn.length ? '' : '<button class="pb notch b-brass" data-act="ask" style="height:60px;padding:0 30px">질문하기 ▶</button>') + '</div></div></section>';
   } else if (mode === 'answer') {
     var q = curQuestion();
     right = '<section ' + P + '><span class="g11b" style="font-size:28px;color:#8A6418">답변 준비</span>' +
