@@ -11,6 +11,11 @@ var SITE = window.COURT_SITE || '';
 var A = ['scene', 'judge', 'pro1', 'pro2', 'con1', 'con2', 'stamp', 'bubble', 'medal'].reduce(function (o, k) { o[k] = SITE + 'assets/' + k + '.png'; return o; }, {});
 var QS = new URLSearchParams(location.search);
 function param(k) { var p = window.COURT_PARAMS || {}; return p[k] || QS.get(k); }
+function josa(w, a, b) {   // 받침이 있으면 a(이·은·을), 없으면 b(가·는·를)
+  var t = String(w || '').replace(/[\s)\]'"」』.!?]+$/, ''), c = t.charAt(t.length - 1), k = c.charCodeAt(0);
+  var has = k >= 0xAC00 && k <= 0xD7A3 ? (k - 0xAC00) % 28 !== 0 : /[013678]$/.test(c) ? true : /[lmnrLMNR]$/.test(c);
+  return w + (has ? a : b);
+}
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 var OFFSET = 0; // 앱스크립트 서버 시계와의 차이(기기마다 시계가 조금씩 달라서 맞춥니다)
 function now() { return Date.now() + OFFSET; }
@@ -522,7 +527,9 @@ function copyText(t) {
 function viewSetup() {
   stopWatch();
   setStage(1440, 900);
-  var st = S.setup = S.setup || { topic: '', type: '정책', sub: '도입형', time: '1차시', format: 'ceda' };
+  var st = S.setup = S.setup || { topic: '', type: '정책', sub: '도입형', time: '1차시', format: 'ceda', vf: 'ceda' };
+  if (!st.vf) st.vf = 'ceda';
+  var useLD = function () { return st.type === '가치' && st.vf === 'ld'; };   // 가치 논제는 반대 신문식(기본)이나 링컨 더글러스 중에서 골라요
   if (!st.format) st.format = 'ceda';
   $('#stage').innerHTML =
     '<img class="px abs" src="' + A.scene + '" alt="" style="left:0;top:-60px;width:1440px;height:1164px;object-fit:cover;opacity:.22">' +
@@ -567,13 +574,13 @@ function viewSetup() {
       [['정책', '~해야 한다'], ['가치', '옳다·바람직하다'], ['사실', '~이다']].map(function (t) {
         return '<button class="tog notch' + (st.type === t[0] ? ' on' : '') + '" data-act="type" data-v="' + t[0] + '" style="height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px"><span class="g11b t22">' + t[0] + ' 논제</span><span class="small">' + t[1] + '</span></button>';
       }).join('') + '</div>' +
-      (st.type === '정책' ? '<div style="display:flex;gap:9px">' + ['도입형', '폐지형', '조정형', '대체형'].map(function (s) { return '<button class="tog notch' + (st.sub === s ? ' on' : '') + '" data-act="sub" data-v="' + s + '" style="height:45px;padding:0 15px;font-size:22px">' + s + '</button>'; }).join('') + '</div>' : '<div style="height:45px;display:flex;align-items:center;font-size:18px;color:#6A5646">' + (st.type === '가치' ? '가치 논제는 링컨 더글러스 토론(1:1)으로 진행해요.' : '사실 논제는 입론 모형이 따로 없어요.') + '</div>') +
-      '<div style="font-size:22px;color:#8A6418">▶ ' + (st.type === '정책' ? modelOf(st.type, st.sub) + ' · 필수 쟁점: ' + board.join('·') : st.type === '가치' ? '입증 책임 없음 · 배심원이 가치 판정' : '필수 쟁점(제안): ' + board.join('·')) + '</div>';
+      (st.type === '정책' ? '<div style="display:flex;gap:9px">' + ['도입형', '폐지형', '조정형', '대체형'].map(function (s) { return '<button class="tog notch' + (st.sub === s ? ' on' : '') + '" data-act="sub" data-v="' + s + '" style="height:45px;padding:0 15px;font-size:22px">' + s + '</button>'; }).join('') + '</div>' : '<div style="height:45px;display:flex;align-items:center;font-size:18px;color:#6A5646">' + (st.type === '가치' ? (useLD() ? '가치 논제를 링컨 더글러스 토론(1:1)으로 진행해요.' : '가치 논제를 반대 신문식 토론으로 진행해요.') + ' 아래 ④에서 바꿀 수 있어요.' : '사실 논제는 입론 모형이 따로 없어요.') + '</div>') +
+      '<div style="font-size:22px;color:#8A6418">▶ ' + (st.type === '정책' ? modelOf(st.type, st.sub) + ' · 필수 쟁점: ' + board.join('·') : useLD() ? '입증 책임 없음 · 배심원이 가치 판정' : '필수 쟁점(제안): ' + board.join('·')) + '</div>';
   }
   function drawTime() {
-    var d = DUR[st.time], ld = st.type === '가치', dl = DUR_LD[st.time], mm = function (x) { return mmss(x * 1000); };
+    var d = DUR[st.time], ld = useLD(), dl = DUR_LD[st.time], mm = function (x) { return mmss(x * 1000); };
     $('#timeBox').innerHTML = '<span class="g11b" style="font-size:28px;color:#8A6418">④ 토론 방식 · 시간</span>' +
-      '<div class="notch" style="height:72px;background:#FBF1D6;box-shadow:inset 0 0 0 3px #3A2418,inset 0 0 0 6px #D9B45A;padding:0 21px;display:flex;align-items:center;gap:18px">' + (ld ? '<span class="g11b t22">링컨 더글러스 토론</span><span class="t22" style="color:#6A5646">가치 논제 · 1:1</span><span class="small muted" style="margin-left:auto;text-align:right;line-height:1.6">팀마다 토론자 1명<br>나머지는 작전 지원으로 함께해요.</span>' : '<span class="g11b t22">CEDA 토론</span><span class="t22" style="color:#6A5646">반대 신문식 · 인원 자유</span><span class="small muted" style="margin-left:auto;text-align:right;line-height:1.6">2:2도, 반 전체 반반도 OK<br>팀마다 발언 6칸을 나눠 맡아요.</span>') + '</div>' +
+      (st.type === '가치' ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' + [['ceda', '반대 신문식 토론', '인원 자유 · 필수 쟁점'], ['ld', '링컨 더글러스 토론', '1:1 · 가치 판정']].map(function (f) { return '<button class="tog notch' + (st.vf === f[0] ? ' on' : '') + '" data-act="vf" data-v="' + f[0] + '" style="height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px"><span class="g11b t22">' + f[1] + '</span><span class="small">' + f[2] + '</span></button>'; }).join('') + '</div>' : '<div class="notch" style="height:72px;background:#FBF1D6;box-shadow:inset 0 0 0 3px #3A2418,inset 0 0 0 6px #D9B45A;padding:0 21px;display:flex;align-items:center;gap:18px">' + (ld ? '<span class="g11b t22">링컨 더글러스 토론</span><span class="t22" style="color:#6A5646">가치 논제 · 1:1</span><span class="small muted" style="margin-left:auto;text-align:right;line-height:1.6">팀마다 토론자 1명<br>나머지는 작전 지원으로 함께해요.</span>' : '<span class="g11b t22">CEDA 토론</span><span class="t22" style="color:#6A5646">반대 신문식 · 인원 자유</span><span class="small muted" style="margin-left:auto;text-align:right;line-height:1.6">2:2도, 반 전체 반반도 OK<br>팀마다 발언 6칸을 나눠 맡아요.</span>') + '</div>') +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">' +
       ['15분', '1차시', '2차시'].map(function (t) { return '<button class="tog notch' + (st.time === t ? ' on' : '') + '" data-act="time" data-v="' + t + '" style="height:45px;font-size:22px">' + t + '</button>'; }).join('') +
       '</div>' +
@@ -589,6 +596,7 @@ function viewSetup() {
     if (a === 'sub') { st.sub = b.dataset.v; drawType(); }
     if (a === 'time') { st.time = b.dataset.v; drawTime(); }
     if (a === 'fmt') { st.format = b.dataset.v; drawTime(); }
+    if (a === 'vf') { st.vf = b.dataset.v; drawType(); drawTime(); }
     if (a === 'start') {
       if (!st.topic.trim()) { toast('논제를 먼저 적어 주세요.'); $('#topic').focus(); return; }
       b.textContent = '여는 중…';
@@ -603,10 +611,10 @@ function viewSetup() {
   };
 }
 function newRoom(code, st) {
-  var y = new Date().getFullYear();
+  var y = new Date().getFullYear(), ld = st.type === '가치' && st.vf === 'ld';
   return {
     code: code, createdAt: now(),
-    config: { topic: st.topic.trim(), type: st.type, sub: st.sub, model: st.type === '정책' ? modelOf(st.type, st.sub) : st.type === '가치' ? '링컨 더글러스 토론' : '', board: st.type === '가치' ? BOARD_LD : BOARDS[st.type], format: st.type === '가치' ? 'ld' : 'ceda', time: st.time, dur: DUR[st.time], durs: st.type === '가치' ? DUR_LD[st.time] : null, caseNo: y + '토론' + code },
+    config: { topic: st.topic.trim(), type: st.type, sub: st.sub, model: st.type === '정책' ? modelOf(st.type, st.sub) : ld ? '링컨 더글러스 토론' : '', board: ld ? BOARD_LD : BOARDS[st.type], format: ld ? 'ld' : 'ceda', time: st.time, dur: DUR[st.time], durs: ld ? DUR_LD[st.time] : null, caseNo: y + '토론' + code },
     live: { phase: 'lobby', step: 1, timer: null, scores: { pro: 0, con: 0 }, admits: { pro: 0, con: 0 }, tokens: { pro: 2, con: 2 }, question: null, ladder: null, timeout: null, timeoutReq: null, badges: {}, stepAdmit: null, verdict: null }
   };
 }
@@ -1072,7 +1080,7 @@ function reportWindow(doc, what) {
   what = what || '판결문';
   var w = null;
   try { w = window.open('', '_blank'); } catch (err) { w = null; }
-  if (!w) { toast(what + '을 열지 못했어요. 브라우저의 팝업 차단을 풀어 주세요.'); return; }
+  if (!w) { toast(josa(what, '을', '를') + ' 열지 못했어요. 브라우저의 팝업 차단을 풀어 주세요.'); return; }
   w.document.open(); w.document.write(doc); w.document.close();
   toast('새 창에서 Ctrl + P를 눌러 PDF로 저장해 주세요.');
 }
@@ -1081,7 +1089,7 @@ function demoReport(doc, what) {
   var o = document.getElementById('demoReport'); if (o) o.parentNode.removeChild(o);
   o = document.createElement('div'); o.id = 'demoReport';
   o.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(58,36,24,.7);display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px';
-  o.innerHTML = '<div style="display:flex;gap:10px;align-items:center;background:#F6EEDC;padding:8px 12px;box-shadow:inset 0 0 0 3px #3A2418;font-size:15px"><span>체험실에서는 ' + what + '을 미리 보여 줘요. 실제 법정에서는 이 버튼을 누르면 바로 PDF로 저장돼요.</span><button class="pb notch b-paper" style="height:36px;padding:0 12px;font-size:15px">닫기</button></div>';
+  o.innerHTML = '<div style="display:flex;gap:10px;align-items:center;background:#F6EEDC;padding:8px 12px;box-shadow:inset 0 0 0 3px #3A2418;font-size:15px"><span>체험실에서는 ' + josa(what, '을', '를') + ' 미리 보여 줘요. 실제 법정에서는 이 버튼을 누르면 바로 PDF로 저장돼요.</span><button class="pb notch b-paper" style="height:36px;padding:0 12px;font-size:15px">닫기</button></div>';
   var f = document.createElement('iframe'); f.title = what + ' 미리보기';
   f.style.cssText = 'flex:1;width:min(860px,100%);border:0;background:#fff;box-shadow:0 0 0 3px #3A2418';
   o.appendChild(f); document.body.appendChild(o);
@@ -1439,7 +1447,7 @@ function stuAction(a, ds, el) {
     if (!sl) { toast('근거 자료는 입론을 맡은 학생이 넣어요.'); return; }
     var et = ($('#evT') && $('#evT').value.trim()) || ''; if (!et) { toast('자료 이름을 적어 주세요.'); return; }
     var ep = {}; ep['evid.' + now().toString(36) + rid(4)] = { side: me().team, slot: sl, by: S.pid, name: me().name, type: U.ety || '통계 수치', title: et.slice(0, 120), src: (($('#evS') && $('#evS').value.trim()) || '').slice(0, 80), at: now() };
-    store.patch(S.code, ep); U.et = ''; U.es = ''; U.typedAt = 0; U.refocus = 'evT'; toast('근거 자료를 등록했어요. ' + SLOT_NAME[sl] + '이 시작되면 상대에게도 공개돼요.'); return;
+    store.patch(S.code, ep); U.et = ''; U.es = ''; U.typedAt = 0; U.refocus = 'evT'; toast('근거 자료를 등록했어요. ' + josa(SLOT_NAME[sl], '이', '가') + ' 시작되면 상대에게도 공개돼요.'); return;
   }
   if (a === 'evRm') { var er = {}; er['evid.' + ds.id] = null; store.patch(S.code, er); return; }
   if (a === 'mf') { U.mf = ds.v; U.key = null; stuUpdate(); return; }
@@ -1776,7 +1784,7 @@ function debaterHtml(mode) {
     var stn = stenos(), text = U.ask.text != null ? U.ask.text : frameFor(stage, U.ask.crit);
     right = '<section ' + P + '>' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span class="g11b" style="font-size:28px;color:#8A6418">질문 연쇄</span><span class="muted" style="font-size:13px">확인 → 검증 → 인정 요구 순서로 이으면 점수가 두 배예요.</span></div>' +
-      '<div class="muted" style="font-size:15px">' + (stn.length ? '질문은 말로 해요. 지금 하는 질문의 종류를 누르면 속기사 ' + esc(stn[0].name) + (stn.length > 1 ? ' 외 ' + (stn.length - 1) + '명' : '') + '이 받아 적어요.' : '속기사가 없어서 질문을 직접 적어 올려요.') + '</div>' +
+      '<div class="muted" style="font-size:15px">' + (stn.length ? '질문은 말로 해요. 지금 하는 질문의 종류를 누르면 속기사 ' + josa(esc(stn[0].name) + (stn.length > 1 ? ' 외 ' + (stn.length - 1) + '명' : ''), '이', '가') + ' 받아 적어요.' : '속기사가 없어서 질문을 직접 적어 올려요.') + '</div>' +
       (items.length ? '<div style="display:flex;flex-direction:column;gap:6px;max-height:132px;overflow:auto">' + items.map(function (x) { return '<div class="notch" style="background:#E6EEDF;box-shadow:inset 0 0 0 3px #3A2418,inset 0 0 0 6px #9DBE95;padding:9px 15px;font-size:16px"><span class="g11b" style="color:#4E7A4A">' + qLabel(x) + ' ✓</span> ' + esc(x.text) + '</div>'; }).join('') + '</div>' : '') +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">' + QSTAGES.map(function (stg, i) { return '<button class="tog notch' + (stg === stage ? ' on' : '') + '" data-act="stage" data-v="' + stg + '" style="height:54px;font-size:22px">' + (i + 1) + '. ' + stg + (stg === rec && stg !== stage ? ' ◀' : '') + '</button>'; }).join('') + '</div>' +
       '<div class="muted" style="font-size:15px">' + STAGE_HINT[stage] + '</div>' +
