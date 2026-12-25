@@ -1881,8 +1881,9 @@ function stenoHtml(mode) {
           return (N.d ? f('ae_d', defName(an.side), N.d) : '') + f('ae_c', '주장', N.c) +
             N.rs.map(function (r, k) { return f('ae_r_' + k, '이유' + (N.rs.length > 1 ? ' ' + NUMS[k] : ''), r); }).join('') +
             N.gs.map(function (g, k) { return f('ae_g_' + k, '근거' + (N.gs.length > 1 ? ' ' + NUMS[k] : '') + (g.t ? '<br><span class="small muted" style="font-size:12px">' + esc(g.t) + '</span>' : ''), g.x); }).join('');
-        })() + '</div>' +
+        })() +
         '<div style="display:flex;gap:8px;align-items:flex-start;flex-shrink:0"><span class="g11b" style="width:74px;flex-shrink:0;font-size:15px;padding-top:8px;line-height:1.3">기타</span><textarea id="ae_e" class="field" maxlength="150" style="flex:1;min-width:0;height:78px;font-size:16px;line-height:22px;padding:6px 9px;resize:none" placeholder="주장 · 이유 · 근거 외에 한 말을 적어요.">' + esc((U.aedit || {}).ae_e != null ? U.aedit.ae_e : (an.A.e || '')) + '</textarea></div>' +
+        '</div>' +
         '<button class="pb notch b-brass" data-act="argFix" style="height:60px;font-size:22px">법정 화면에 올리기 ▶</button>'
       : '<textarea id="stText" class="field notch" style="flex:1;min-height:120px" placeholder="' + ph + '">' + esc(U.st || '') + '</textarea>' +
       '<div style="display:flex;align-items:center;gap:12px"><button class="pb notch b-brass" data-act="stPost" style="height:60px;font-size:22px;flex:1">법정 화면에 올리기 ▶</button><span class="small muted" style="width:190px;line-height:1.5;white-space:nowrap">Enter로 바로 올려요.<br>줄을 바꾸려면 Shift + Enter.</span></div>') +
